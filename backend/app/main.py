@@ -6,6 +6,7 @@ from app.routers.auth import router as auth_router
 from app.routers.entries import router as entries_router
 from app.routers.films import router as films_router
 from app.routers.library import router as library_router
+from app.routers.users import router as users_router
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -24,6 +25,7 @@ app.include_router(auth_router)
 app.include_router(films_router)
 app.include_router(entries_router)
 app.include_router(library_router)
+app.include_router(users_router)
 
 @app.get("/health", tags=["system"])
 async def health() -> dict:
