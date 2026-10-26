@@ -1,11 +1,16 @@
+import hashlib
+import time
 from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from jose import JWTError
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.dependencies import get_redis
 from app.core.security import create_token, decode_token
 from app.db.session import get_db
 from app.repositories.user_repo import get_user_by_id
@@ -19,6 +24,7 @@ from app.services.auth_service import (
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 DbSession = Annotated[AsyncSession, Depends(get_db)]
+RedisClient = Annotated[Redis, Depends(get_redis)]
 REFRESH_COOKIE_NAME = "refresh_token"
 
 
@@ -31,7 +37,7 @@ def _refresh_cookie_options() -> dict:
         "httponly": True,
         "secure": secure,
         "samesite": "lax",
-        "path": "/auth/refresh",
+        "path": "/auth",
         "max_age": settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
     }
 
@@ -43,6 +49,50 @@ def _set_refresh_cookie(response: Response, user_id: str) -> None:
         timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
     )
     response.set_cookie(value=token, **_refresh_cookie_options())
+
+
+def _clear_refresh_cookie(response: Response) -> None:
+    response.delete_cookie(
+        key=REFRESH_COOKIE_NAME,
+        path="/auth",
+        secure=bool(_refresh_cookie_options()["secure"]),
+        httponly=True,
+        samesite="lax",
+    )
+
+
+def _blacklist_key(token: str, payload: dict) -> str:
+    token_id = payload.get("jti")
+    if not token_id:
+        token_id = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    return f"auth:blacklist:refresh:{token_id}"
+
+
+async def _revoke_refresh_token(
+    redis: Redis,
+    token: str,
+    payload: dict,
+    *,
+    only_if_unused: bool = False,
+) -> bool:
+    expires_at = payload.get("exp")
+    ttl = int(float(expires_at) - time.time()) if expires_at else 0
+    if ttl <= 0:
+        return False
+    if only_if_unused:
+        return bool(
+            await redis.set(
+                _blacklist_key(token, payload), "1", ex=ttl, nx=True
+            )
+        )
+    await redis.set(_blacklist_key(token, payload), "1", ex=ttl)
+    return True
+
+
+async def _is_refresh_token_revoked(
+    redis: Redis, token: str, payload: dict
+) -> bool:
+    return bool(await redis.exists(_blacklist_key(token, payload)))
 
 
 @router.post("/register", response_model=UserPublic, status_code=status.HTTP_201_CREATED)
@@ -82,6 +132,7 @@ async def refresh(
     request: Request,
     response: Response,
     db: DbSession,
+    redis: RedisClient,
 ) -> TokenResponse:
     token = request.cookies.get(REFRESH_COOKIE_NAME)
     try:
@@ -95,8 +146,35 @@ async def refresh(
             detail="Invalid or expired refresh token",
         ) from exc
 
+    try:
+        if await _is_refresh_token_revoked(redis, token, payload):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired refresh token",
+            )
+    except RedisError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Token service is temporarily unavailable",
+        ) from exc
+
     user = await get_user_by_id(db, user_id)
     if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token",
+        )
+
+    try:
+        token_consumed = await _revoke_refresh_token(
+            redis, token, payload, only_if_unused=True
+        )
+    except RedisError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Token service is temporarily unavailable",
+        ) from exc
+    if not token_consumed:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired refresh token",
@@ -110,3 +188,30 @@ async def refresh(
             timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
         )
     )
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(
+    request: Request,
+    response: Response,
+    redis: RedisClient,
+) -> Response:
+    token = request.cookies.get(REFRESH_COOKIE_NAME)
+    if token:
+        try:
+            payload = decode_token(token)
+        except JWTError:
+            payload = None
+
+        if payload is not None and payload.get("type") == "refresh":
+            try:
+                await _revoke_refresh_token(redis, token, payload)
+            except RedisError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Token service is temporarily unavailable",
+                ) from exc
+
+    _clear_refresh_cookie(response)
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response

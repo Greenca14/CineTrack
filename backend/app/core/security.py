@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import uuid4
 
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -22,6 +23,7 @@ def create_token(subject: str, token_type: str, expires_delta: timedelta) -> str
     payload: dict[str, Any] = {
         "sub": subject,
         "type": token_type,
+        "jti": uuid4().hex,
         "iat": now,
         "exp": now + expires_delta,
     }
