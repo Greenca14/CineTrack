@@ -48,3 +48,27 @@ async def list_entries(
         )
     ).all()
     return list(entries), total or 0
+
+
+async def list_entries_for_export(
+    db: AsyncSession,
+    user_id: str,
+    watched_from: date | None,
+    watched_to: date | None,
+    limit: int,
+    offset: int,
+) -> list[Entry]:
+    filters = [Entry.user_id == user_id]
+    if watched_from is not None:
+        filters.append(Entry.watched_at >= watched_from)
+    if watched_to is not None:
+        filters.append(Entry.watched_at <= watched_to)
+
+    entries = await db.scalars(
+        select(Entry)
+        .where(*filters)
+        .order_by(Entry.watched_at, Entry.created_at, Entry.id)
+        .limit(limit)
+        .offset(offset)
+    )
+    return list(entries.all())

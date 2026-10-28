@@ -2,6 +2,7 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import CurrentUser
@@ -16,6 +17,7 @@ from app.services.entry_service import (
     create_entry,
     delete_entry,
     get_user_entries,
+    stream_user_entries_csv,
     update_entry,
 )
 
@@ -80,6 +82,29 @@ async def read_entries(
         total=total,
         limit=limit,
         offset=offset,
+    )
+
+
+@router.get("/export", response_class=StreamingResponse)
+async def export_entries(
+    current_user: CurrentUser,
+    db: DbSession,
+    watched_from: date | None = None,
+    watched_to: date | None = None,
+) -> StreamingResponse:
+    if watched_from and watched_to and watched_from > watched_to:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="watched_from must be before or equal to watched_to",
+        )
+    return StreamingResponse(
+        stream_user_entries_csv(
+            db, str(current_user.id), watched_from, watched_to
+        ),
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": 'attachment; filename="cinetrack-diary.csv"'
+        },
     )
 
 
