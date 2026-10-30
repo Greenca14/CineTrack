@@ -72,3 +72,23 @@ async def list_entries_for_export(
         .offset(offset)
     )
     return list(entries.all())
+
+
+async def list_existing_entry_keys(
+    db: AsyncSession,
+    user_id: str,
+    film_ids: set[str],
+    first_date: date,
+    last_date: date,
+) -> set[tuple[str, date]]:
+    if not film_ids:
+        return set()
+    rows = await db.execute(
+        select(Entry.film_id, Entry.watched_at).where(
+            Entry.user_id == user_id,
+            Entry.film_id.in_(film_ids),
+            Entry.watched_at >= first_date,
+            Entry.watched_at <= last_date,
+        )
+    )
+    return {(film_id, watched_at) for film_id, watched_at in rows.all()}

@@ -44,3 +44,9 @@ class EntryListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class EntryImportResponse(BaseModel):
+    imported: int
+    skipped: int
+    rows: int

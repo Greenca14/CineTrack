@@ -1,7 +1,16 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,14 +18,23 @@ from app.core.dependencies import CurrentUser
 from app.db.models.entry import Entry
 from app.db.models.film import Film
 from app.db.session import get_db
-from app.schemas.entry import EntryCreate, EntryListResponse, EntryRead, EntryUpdate
+from app.schemas.entry import (
+    EntryCreate,
+    EntryImportResponse,
+    EntryListResponse,
+    EntryRead,
+    EntryUpdate,
+)
 from app.schemas.film import FilmSearchItem
 from app.services.entry_service import (
+    CsvImportConflictError,
+    CsvImportError,
     DuplicateEntryError,
     EntryNotFoundError,
     create_entry,
     delete_entry,
     get_user_entries,
+    import_entries_csv,
     stream_user_entries_csv,
     update_entry,
 )
@@ -106,6 +124,36 @@ async def export_entries(
             "Content-Disposition": 'attachment; filename="cinetrack-diary.csv"'
         },
     )
+
+
+@router.post("/import", response_model=EntryImportResponse)
+async def import_entries(
+    current_user: CurrentUser,
+    db: DbSession,
+    file: Annotated[UploadFile, File()],
+) -> EntryImportResponse:
+    max_bytes = 5 * 1024 * 1024
+    content = await file.read(max_bytes + 1)
+    if len(content) > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="CSV file must not exceed 5 MiB",
+        )
+    try:
+        imported, skipped, rows = await import_entries_csv(
+            db, str(current_user.id), content
+        )
+    except CsvImportError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except CsvImportConflictError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Import conflicted with another diary update; retry the request",
+        ) from exc
+    return EntryImportResponse(imported=imported, skipped=skipped, rows=rows)
 
 
 @router.post("", response_model=EntryRead, status_code=status.HTTP_201_CREATED)
