@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { FilmSearch } from '../features/films/components/FilmSearch'
 import { getApiErrorMessage } from '../shared/lib/apiError'
 import { useAuth } from '../features/auth/hooks/useAuth'
 
@@ -24,26 +25,28 @@ export function HomePage() {
   }
 
   return (
-    <main className="app-shell">
-      <section className="app-card">
-        <button className="logout-button" onClick={handleLogout} type="button">
-          Выйти
-        </button>
+    <main className="home-shell">
+      <header className="home-header">
         <div className="brand" aria-label="CineTrack">
           <span className="brand-mark" aria-hidden="true">C</span>
           <span>cine<span className="brand-accent">track</span></span>
         </div>
+        <button className="logout-button" onClick={handleLogout} type="button">
+          Выйти
+        </button>
+      </header>
+      <section className="home-content">
         <p className="app-kicker">ВАШЕ КИНОПРОСТРАНСТВО</p>
-        <h1>Истории,<br />которые <span>остаются.</span></h1>
+        <h1>
+          {username ? `Добро пожаловать, ${username}.` : 'Истории,'}
+          <br />
+          которые <span>остаются.</span>
+        </h1>
         <p className="app-description">
-          {username ? `Добро пожаловать, ${username}. ` : 'Вы вошли в CineTrack. '}
-          Авторизация работает — следующим этапом подключим поиск фильмов через PoiskKino.
+          Ищите фильмы в каталоге, чтобы начать собирать свою личную киноисторию.
         </p>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="app-stage">
-          <span className="app-stage-dot" />
-          ЭТАП 02 · АВТОРИЗАЦИЯ
-        </div>
+        <FilmSearch />
       </section>
     </main>
   )
