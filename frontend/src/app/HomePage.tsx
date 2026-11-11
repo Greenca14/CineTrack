@@ -1,13 +1,23 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Diary } from '../features/diary/components/Diary'
+import { EntryDialog } from '../features/diary/components/EntryDialog'
+import {
+  useCreateEntry,
+} from '../features/diary/hooks/useEntries'
 import { FilmSearch } from '../features/films/components/FilmSearch'
+import type { FilmSearchItem } from '../features/films/api'
+import type { EntryPayload } from '../features/diary/api'
 import { getApiErrorMessage } from '../shared/lib/apiError'
 import { useAuth } from '../features/auth/hooks/useAuth'
 
 export function HomePage() {
   const { username, logout } = useAuth()
   const navigate = useNavigate()
+  const [activeSection, setActiveSection] = useState<'search' | 'diary'>('search')
+  const [selectedFilm, setSelectedFilm] = useState<FilmSearchItem | null>(null)
   const [error, setError] = useState('')
+  const createEntry = useCreateEntry()
 
   async function handleLogout() {
     setError('')
@@ -20,6 +30,22 @@ export function HomePage() {
           logoutError,
           'Не удалось завершить сессию на сервере. Попробуйте ещё раз.',
         ),
+      )
+    }
+  }
+
+  async function handleCreateEntry(payload: EntryPayload | Omit<EntryPayload, 'film'>) {
+    if (!('film' in payload)) {
+      throw new Error('Для новой записи нужно выбрать фильм.')
+    }
+
+    try {
+      await createEntry.mutateAsync(payload)
+      setSelectedFilm(null)
+      setActiveSection('diary')
+    } catch (createError) {
+      throw new Error(
+        getApiErrorMessage(createError, 'Не удалось добавить фильм в дневник.'),
       )
     }
   }
@@ -37,17 +63,48 @@ export function HomePage() {
       </header>
       <section className="home-content">
         <p className="app-kicker">ВАШЕ КИНОПРОСТРАНСТВО</p>
-        <h1>
+        <h1 className="home-title">
           {username ? `Добро пожаловать, ${username}.` : 'Истории,'}
-          <br />
-          которые <span>остаются.</span>
+          <br />которые <span>остаются.</span>
         </h1>
-        <p className="app-description">
-          Ищите фильмы в каталоге, чтобы начать собирать свою личную киноисторию.
-        </p>
+        <nav className="home-tabs" aria-label="Разделы CineTrack">
+          <button
+            aria-current={activeSection === 'search' ? 'page' : undefined}
+            className={activeSection === 'search' ? 'home-tab active' : 'home-tab'}
+            onClick={() => setActiveSection('search')}
+            type="button"
+          >
+            Найти фильм
+          </button>
+          <button
+            aria-current={activeSection === 'diary' ? 'page' : undefined}
+            className={activeSection === 'diary' ? 'home-tab active' : 'home-tab'}
+            onClick={() => setActiveSection('diary')}
+            type="button"
+          >
+            Дневник
+          </button>
+        </nav>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <FilmSearch />
+        {activeSection === 'search' ? (
+          <>
+            <p className="app-description home-intro">
+              Ищите фильмы в каталоге, чтобы начать собирать свою личную киноисторию.
+            </p>
+            <FilmSearch onAddToDiary={setSelectedFilm} />
+          </>
+        ) : (
+          <Diary />
+        )}
       </section>
+      {selectedFilm && (
+        <EntryDialog
+          film={selectedFilm}
+          isSaving={createEntry.isPending}
+          onClose={() => setSelectedFilm(null)}
+          onSave={handleCreateEntry}
+        />
+      )}
     </main>
   )
 }

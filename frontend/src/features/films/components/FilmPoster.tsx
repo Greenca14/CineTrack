@@ -3,9 +3,10 @@ import type { FilmSearchItem } from '../api'
 
 type FilmPosterProps = {
   film: FilmSearchItem
+  onAddToDiary: (film: FilmSearchItem) => void
 }
 
-export function FilmPoster({ film }: FilmPosterProps) {
+export function FilmPoster({ film, onAddToDiary }: FilmPosterProps) {
   const [imageFailed, setImageFailed] = useState(false)
   const hasPoster = Boolean(film.poster_url && !imageFailed)
   const rating =
@@ -45,6 +46,13 @@ export function FilmPoster({ film }: FilmPosterProps) {
         {film.description && (
           <p className="film-description">{film.description}</p>
         )}
+        <button
+          className="add-to-diary-button"
+          onClick={() => onAddToDiary(film)}
+          type="button"
+        >
+          + Добавить в дневник
+        </button>
       </div>
     </article>
   )

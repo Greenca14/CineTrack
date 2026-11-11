@@ -161,6 +161,42 @@ a {
   margin-top: 15px;
 }
 
+.home-title {
+  margin-bottom: 26px !important;
+}
+
+.home-tabs {
+  display: flex;
+  gap: 7px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(235, 237, 224, 0.1);
+}
+
+.home-tab {
+  padding: 9px 13px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #a5a69c;
+  background: transparent;
+  cursor: pointer;
+  font-size: 11px;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.home-tab:hover {
+  color: #f3f0e9;
+}
+
+.home-tab.active {
+  border-color: rgba(211, 243, 107, 0.2);
+  color: var(--accent);
+  background: rgba(211, 243, 107, 0.07);
+}
+
+.home-intro {
+  margin-top: 20px !important;
+}
+
 .film-search {
   margin-top: 48px;
 }
@@ -506,6 +542,414 @@ a {
   -webkit-line-clamp: 3;
 }
 
+.add-to-diary-button {
+  width: 100%;
+  min-height: 34px;
+  margin-top: 12px;
+  border: 1px solid rgba(211, 243, 107, 0.24);
+  border-radius: 5px;
+  color: var(--accent);
+  background: rgba(211, 243, 107, 0.06);
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 650;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.add-to-diary-button:hover {
+  border-color: rgba(211, 243, 107, 0.55);
+  background: rgba(211, 243, 107, 0.12);
+}
+
+.diary {
+  margin-top: 30px;
+}
+
+.diary-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.diary-heading h2 {
+  margin: 8px 0;
+  color: #f1efe8;
+  font-size: 23px;
+  font-weight: 560;
+  letter-spacing: -0.7px;
+}
+
+.diary-total {
+  padding-bottom: 4px;
+  color: #92948b;
+  font-size: 10px;
+}
+
+.diary-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 12px;
+  border: 1px solid rgba(235, 237, 224, 0.1);
+  border-radius: 7px;
+  background: rgba(21, 23, 21, 0.6);
+}
+
+.diary-filters label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #85877e;
+  font-size: 10px;
+}
+
+.diary-filters input,
+.entry-field input,
+.entry-field select,
+.entry-field textarea {
+  border: 1px solid #30322d;
+  border-radius: 5px;
+  outline: 0;
+  color: #f3f0e9;
+  background: #171916;
+  font: inherit;
+}
+
+.diary-filters input {
+  min-height: 34px;
+  padding: 0 8px;
+  color-scheme: dark;
+  font-size: 10px;
+}
+
+.diary-filters input:focus,
+.entry-field input:focus,
+.entry-field select:focus,
+.entry-field textarea:focus {
+  border-color: rgba(211, 243, 107, 0.62);
+  box-shadow: 0 0 0 3px rgba(211, 243, 107, 0.08);
+}
+
+.clear-filters {
+  margin-left: auto;
+  border: 0;
+  color: var(--accent);
+  background: transparent;
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.diary-feedback {
+  margin: 13px 0 0;
+  color: var(--accent);
+  font-size: 11px;
+}
+
+.diary-state {
+  display: flex;
+  min-height: 190px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+  border: 1px dashed rgba(235, 237, 224, 0.12);
+  border-radius: 9px;
+  color: #92948b;
+  text-align: center;
+  font-size: 11px;
+}
+
+.diary-state > p {
+  margin: 4px 0 0;
+  color: #d1d2c8;
+  font-size: 12px;
+}
+
+.diary-state > span:last-child {
+  font-size: 10px;
+}
+
+.diary-error {
+  border-color: rgba(255, 154, 141, 0.22);
+  color: #ff9a8d;
+}
+
+.diary-list {
+  display: grid;
+  gap: 11px;
+  margin-top: 16px;
+}
+
+.diary-entry {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 16px;
+  overflow: hidden;
+  padding: 12px;
+  border: 1px solid rgba(235, 237, 224, 0.1);
+  border-radius: 8px;
+  background: rgba(21, 23, 21, 0.82);
+}
+
+.diary-entry-poster {
+  min-height: 126px;
+  overflow: hidden;
+  border-radius: 5px;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(171, 195, 108, 0.2), transparent 48%),
+    #191d17;
+}
+
+.diary-entry-poster img {
+  width: 100%;
+  height: 100%;
+  min-height: 126px;
+  object-fit: cover;
+  object-position: center 35%;
+}
+
+.diary-entry-poster > span {
+  display: grid;
+  min-height: 126px;
+  place-items: center;
+  color: rgba(211, 243, 107, 0.65);
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.diary-entry-content {
+  min-width: 0;
+  padding: 3px 2px;
+}
+
+.diary-entry-topline {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.diary-entry-topline h3 {
+  margin: 0;
+  color: #efeee7;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.diary-entry-topline .film-year {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.rewatch-badge {
+  padding: 3px 5px;
+  border: 1px solid rgba(211, 243, 107, 0.18);
+  border-radius: 3px;
+  color: var(--accent);
+  font-size: 7px;
+  letter-spacing: 0.7px;
+}
+
+.entry-rating {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.entry-rating small {
+  margin-left: 2px;
+  color: #85877e;
+  font-size: 9px;
+  font-weight: 500;
+}
+
+.entry-review {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 12px 0 0;
+  color: #b7b9ac;
+  font-size: 11px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.entry-actions {
+  display: flex;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.entry-actions button {
+  padding: 0;
+  border: 0;
+  color: #a5a69c;
+  background: none;
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.entry-actions button:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.entry-actions button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.entry-actions .delete-entry-button:hover:not(:disabled) {
+  color: #ff9a8d;
+}
+
+.dialog-backdrop {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  overflow-y: auto;
+  place-items: center;
+  padding: 22px;
+  background: rgba(6, 7, 6, 0.78);
+  backdrop-filter: blur(7px);
+}
+
+.entry-dialog {
+  position: relative;
+  width: min(100%, 480px);
+  max-height: calc(100vh - 44px);
+  overflow-y: auto;
+  padding: 28px;
+  border: 1px solid rgba(235, 237, 224, 0.14);
+  border-radius: 11px;
+  background: #151715;
+  box-shadow: 0 30px 100px rgba(0, 0, 0, 0.55);
+}
+
+.dialog-close {
+  position: absolute;
+  top: 17px;
+  right: 18px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(235, 237, 224, 0.12);
+  border-radius: 6px;
+  color: #a5a69c;
+  background: transparent;
+  cursor: pointer;
+  font-size: 19px;
+}
+
+.dialog-close:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.entry-dialog h2 {
+  margin: 8px 36px 0 0;
+  color: #f1efe8;
+  font-size: 22px;
+  font-weight: 560;
+  letter-spacing: -0.5px;
+}
+
+.dialog-film-title {
+  margin: 8px 0 0;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.entry-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.entry-field {
+  display: grid;
+  gap: 7px;
+  color: #dcddd4;
+  font-size: 10px;
+}
+
+.entry-field input,
+.entry-field select {
+  min-height: 40px;
+  padding: 0 10px;
+  color-scheme: dark;
+  font-size: 11px;
+}
+
+.entry-field textarea {
+  min-height: 90px;
+  padding: 10px;
+  resize: vertical;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.entry-field textarea::placeholder {
+  color: #66695f;
+}
+
+.field-counter {
+  justify-self: end;
+  color: #777a71;
+  font-size: 9px;
+}
+
+.rewatch-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #c2c3b9;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.rewatch-field input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 4px;
+}
+
+.secondary-button {
+  min-height: 40px;
+  padding: 0 15px;
+  border: 1px solid rgba(235, 237, 224, 0.14);
+  border-radius: 6px;
+  color: #c2c3b9;
+  background: transparent;
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.secondary-button:hover:not(:disabled) {
+  border-color: rgba(235, 237, 224, 0.3);
+}
+
+.dialog-actions .search-button {
+  min-height: 40px;
+}
+
+.dialog-actions button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 .pagination {
   display: flex;
   align-items: center;
@@ -546,6 +990,10 @@ a {
     letter-spacing: -2px;
   }
 
+  .home-title {
+    margin-bottom: 20px !important;
+  }
+
   .film-search {
     margin-top: 38px;
   }
@@ -574,6 +1022,34 @@ a {
 
   .pagination {
     gap: 10px;
+  }
+
+  .diary-filters {
+    flex-wrap: wrap;
+  }
+
+  .diary-filters label {
+    flex: 1 1 40%;
+  }
+
+  .diary-filters input {
+    width: 100%;
+  }
+
+  .diary-entry {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 11px;
+    padding: 9px;
+  }
+
+  .diary-entry-poster,
+  .diary-entry-poster img,
+  .diary-entry-poster > span {
+    min-height: 104px;
+  }
+
+  .entry-dialog {
+    padding: 23px 18px;
   }
 }
 
