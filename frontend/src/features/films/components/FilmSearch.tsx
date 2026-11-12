@@ -7,9 +7,10 @@ import type { FilmSearchItem } from '../api'
 
 type FilmSearchProps = {
   onAddToDiary: (film: FilmSearchItem) => void
+  onAddToWatchlist: (film: FilmSearchItem) => Promise<void>
 }
 
-export function FilmSearch({ onAddToDiary }: FilmSearchProps) {
+export function FilmSearch({ onAddToDiary, onAddToWatchlist }: FilmSearchProps) {
   const [input, setInput] = useState('')
   const [page, setPage] = useState(1)
   const query = useDebounce(input.trim(), 350)
@@ -130,6 +131,7 @@ export function FilmSearch({ onAddToDiary }: FilmSearchProps) {
                     film={film}
                     key={film.kinopoisk_id}
                     onAddToDiary={onAddToDiary}
+                    onAddToWatchlist={onAddToWatchlist}
                   />
                 ))}
               </div>

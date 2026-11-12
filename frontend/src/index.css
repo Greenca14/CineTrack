@@ -167,12 +167,15 @@ a {
 
 .home-tabs {
   display: flex;
+  overflow-x: auto;
   gap: 7px;
   padding-bottom: 12px;
   border-bottom: 1px solid rgba(235, 237, 224, 0.1);
+  scrollbar-width: thin;
 }
 
 .home-tab {
+  flex: 0 0 auto;
   padding: 9px 13px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -559,6 +562,217 @@ a {
 .add-to-diary-button:hover {
   border-color: rgba(211, 243, 107, 0.55);
   background: rgba(211, 243, 107, 0.12);
+}
+
+.add-to-watchlist-button {
+  width: 100%;
+  min-height: 34px;
+  margin-top: 7px;
+  border: 1px solid rgba(235, 237, 224, 0.13);
+  border-radius: 5px;
+  color: #b7b9ac;
+  background: transparent;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 600;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.add-to-watchlist-button:hover:not(:disabled) {
+  border-color: rgba(211, 243, 107, 0.35);
+  color: var(--accent);
+}
+
+.add-to-watchlist-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.film-action-feedback {
+  margin: 8px 0 0;
+  color: var(--accent);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.film-action-feedback.error {
+  color: #ff9a8d;
+}
+
+.collection-section {
+  margin-top: 30px;
+}
+
+.collection-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.collection-heading h2 {
+  margin: 8px 0;
+  color: #f1efe8;
+  font-size: 23px;
+  font-weight: 560;
+  letter-spacing: -0.7px;
+}
+
+.collection-heading .search-description {
+  max-width: 500px;
+}
+
+.collection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.collection-card {
+  overflow: hidden;
+  border: 1px solid rgba(235, 237, 224, 0.1);
+  border-radius: 8px;
+  background: rgba(21, 23, 21, 0.88);
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+
+.collection-card:hover {
+  border-color: rgba(211, 243, 107, 0.3);
+  transform: translateY(-2px);
+}
+
+.collection-poster {
+  position: relative;
+  aspect-ratio: 1.55;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(171, 195, 108, 0.2), transparent 48%),
+    #191d17;
+}
+
+.collection-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 35%;
+}
+
+.collection-poster > span:first-child {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: rgba(211, 243, 107, 0.65);
+  font-size: 32px;
+  font-weight: 700;
+}
+
+.collection-poster .collection-rating {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  height: auto;
+  padding: 5px 7px;
+  border: 1px solid rgba(211, 243, 107, 0.24);
+  border-radius: 5px;
+  color: var(--accent);
+  background: rgba(14, 16, 13, 0.84);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.collection-info {
+  padding: 12px;
+}
+
+.collection-info h3 {
+  overflow: hidden;
+  margin: 0;
+  color: #efeee7;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collection-info > .film-year {
+  margin: 5px 0 0;
+}
+
+.watchlist-status {
+  display: block;
+  margin-top: 10px;
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.collection-actions {
+  display: grid;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.status-select-label select {
+  width: 100%;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid rgba(235, 237, 224, 0.13);
+  border-radius: 5px;
+  outline: 0;
+  color: #d7d8ce;
+  color-scheme: dark;
+  background: #171916;
+  font: inherit;
+  font-size: 9px;
+}
+
+.status-select-label select:focus {
+  border-color: rgba(211, 243, 107, 0.55);
+}
+
+.status-select-label select:disabled {
+  opacity: 0.6;
+}
+
+.favorite-button {
+  min-height: 31px;
+  border: 1px solid rgba(235, 237, 224, 0.12);
+  border-radius: 5px;
+  color: #a5a69c;
+  background: transparent;
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.favorite-button:hover:not(:disabled),
+.favorite-button.active {
+  border-color: rgba(211, 243, 107, 0.28);
+  color: var(--accent);
+  background: rgba(211, 243, 107, 0.06);
+}
+
+.favorite-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.collection-remove {
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  color: #85877e;
+  background: transparent;
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.collection-remove:hover:not(:disabled) {
+  color: #ff9a8d;
+}
+
+.collection-remove:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
 
 .diary {
@@ -1012,6 +1226,11 @@ a {
   }
 
   .film-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .collection-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 9px;
   }

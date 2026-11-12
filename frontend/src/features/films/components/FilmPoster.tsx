@@ -4,10 +4,17 @@ import type { FilmSearchItem } from '../api'
 type FilmPosterProps = {
   film: FilmSearchItem
   onAddToDiary: (film: FilmSearchItem) => void
+  onAddToWatchlist: (film: FilmSearchItem) => Promise<void>
 }
 
-export function FilmPoster({ film, onAddToDiary }: FilmPosterProps) {
+export function FilmPoster({
+  film,
+  onAddToDiary,
+  onAddToWatchlist,
+}: FilmPosterProps) {
   const [imageFailed, setImageFailed] = useState(false)
+  const [isAddingToWatchlist, setIsAddingToWatchlist] = useState(false)
+  const [watchlistMessage, setWatchlistMessage] = useState('')
   const hasPoster = Boolean(film.poster_url && !imageFailed)
   const rating =
     typeof film.rating_kp === 'number' ? film.rating_kp.toFixed(1) : null
@@ -53,6 +60,35 @@ export function FilmPoster({ film, onAddToDiary }: FilmPosterProps) {
         >
           + Добавить в дневник
         </button>
+        <button
+          className="add-to-watchlist-button"
+          disabled={isAddingToWatchlist}
+          onClick={async () => {
+            setWatchlistMessage('')
+            setIsAddingToWatchlist(true)
+            try {
+              await onAddToWatchlist(film)
+              setWatchlistMessage('Добавлен в список')
+            } catch (error) {
+              setWatchlistMessage(
+                error instanceof Error ? error.message : 'Не удалось добавить фильм',
+              )
+            } finally {
+              setIsAddingToWatchlist(false)
+            }
+          }}
+          type="button"
+        >
+          {isAddingToWatchlist ? 'Добавляем…' : '+ В список ожидания'}
+        </button>
+        {watchlistMessage && (
+          <p
+            className={watchlistMessage.startsWith('Добавлен') ? 'film-action-feedback' : 'film-action-feedback error'}
+            role={watchlistMessage.startsWith('Добавлен') ? 'status' : 'alert'}
+          >
+            {watchlistMessage}
+          </p>
+        )}
       </div>
     </article>
   )

@@ -8,16 +8,21 @@ import {
 import { FilmSearch } from '../features/films/components/FilmSearch'
 import type { FilmSearchItem } from '../features/films/api'
 import type { EntryPayload } from '../features/diary/api'
+import { UserFilmCollection } from '../features/library/components/UserFilmCollection'
+import { useAddToWatchlist } from '../features/library/hooks/useUserFilms'
 import { getApiErrorMessage } from '../shared/lib/apiError'
 import { useAuth } from '../features/auth/hooks/useAuth'
 
 export function HomePage() {
   const { username, logout } = useAuth()
   const navigate = useNavigate()
-  const [activeSection, setActiveSection] = useState<'search' | 'diary'>('search')
+  const [activeSection, setActiveSection] = useState<
+    'search' | 'diary' | 'watchlist' | 'library'
+  >('search')
   const [selectedFilm, setSelectedFilm] = useState<FilmSearchItem | null>(null)
   const [error, setError] = useState('')
   const createEntry = useCreateEntry()
+  const addToWatchlist = useAddToWatchlist()
 
   async function handleLogout() {
     setError('')
@@ -34,11 +39,20 @@ export function HomePage() {
     }
   }
 
+  async function handleAddToWatchlist(film: FilmSearchItem) {
+    try {
+      await addToWatchlist.mutateAsync(film)
+    } catch (addError) {
+      throw new Error(
+        getApiErrorMessage(addError, 'Не удалось добавить фильм в список ожидания.'),
+      )
+    }
+  }
+
   async function handleCreateEntry(payload: EntryPayload | Omit<EntryPayload, 'film'>) {
     if (!('film' in payload)) {
       throw new Error('Для новой записи нужно выбрать фильм.')
     }
-
     try {
       await createEntry.mutateAsync(payload)
       setSelectedFilm(null)
@@ -84,6 +98,22 @@ export function HomePage() {
           >
             Дневник
           </button>
+          <button
+            aria-current={activeSection === 'watchlist' ? 'page' : undefined}
+            className={activeSection === 'watchlist' ? 'home-tab active' : 'home-tab'}
+            onClick={() => setActiveSection('watchlist')}
+            type="button"
+          >
+            Смотреть позже
+          </button>
+          <button
+            aria-current={activeSection === 'library' ? 'page' : undefined}
+            className={activeSection === 'library' ? 'home-tab active' : 'home-tab'}
+            onClick={() => setActiveSection('library')}
+            type="button"
+          >
+            Библиотека
+          </button>
         </nav>
         {error && <p className="form-error" role="alert">{error}</p>}
         {activeSection === 'search' ? (
@@ -91,10 +121,17 @@ export function HomePage() {
             <p className="app-description home-intro">
               Ищите фильмы в каталоге, чтобы начать собирать свою личную киноисторию.
             </p>
-            <FilmSearch onAddToDiary={setSelectedFilm} />
+            <FilmSearch
+              onAddToDiary={setSelectedFilm}
+              onAddToWatchlist={handleAddToWatchlist}
+            />
           </>
-        ) : (
+        ) : activeSection === 'diary' ? (
           <Diary />
+        ) : activeSection === 'watchlist' ? (
+          <UserFilmCollection type="watchlist" />
+        ) : (
+          <UserFilmCollection type="library" />
         )}
       </section>
       {selectedFilm && (
