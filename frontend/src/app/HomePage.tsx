@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Diary } from '../features/diary/components/Diary'
 import { EntryDialog } from '../features/diary/components/EntryDialog'
@@ -13,11 +13,17 @@ import { useAddToWatchlist } from '../features/library/hooks/useUserFilms'
 import { getApiErrorMessage } from '../shared/lib/apiError'
 import { useAuth } from '../features/auth/hooks/useAuth'
 
+const Profile = lazy(() =>
+  import('../features/profile/components/Profile').then(({ Profile }) => ({
+    default: Profile,
+  })),
+)
+
 export function HomePage() {
   const { username, logout } = useAuth()
   const navigate = useNavigate()
   const [activeSection, setActiveSection] = useState<
-    'search' | 'diary' | 'watchlist' | 'library'
+    'search' | 'diary' | 'watchlist' | 'library' | 'profile'
   >('search')
   const [selectedFilm, setSelectedFilm] = useState<FilmSearchItem | null>(null)
   const [error, setError] = useState('')
@@ -114,6 +120,14 @@ export function HomePage() {
           >
             Библиотека
           </button>
+          <button
+            aria-current={activeSection === 'profile' ? 'page' : undefined}
+            className={activeSection === 'profile' ? 'home-tab active' : 'home-tab'}
+            onClick={() => setActiveSection('profile')}
+            type="button"
+          >
+            Профиль
+          </button>
         </nav>
         {error && <p className="form-error" role="alert">{error}</p>}
         {activeSection === 'search' ? (
@@ -130,6 +144,17 @@ export function HomePage() {
           <Diary />
         ) : activeSection === 'watchlist' ? (
           <UserFilmCollection type="watchlist" />
+        ) : activeSection === 'profile' ? (
+          <Suspense
+            fallback={
+              <div className="diary-state">
+                <span className="loading-mark" />
+                <span>Загружаем профиль…</span>
+              </div>
+            }
+          >
+            <Profile />
+          </Suspense>
         ) : (
           <UserFilmCollection type="library" />
         )}
