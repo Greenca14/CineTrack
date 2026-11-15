@@ -10,6 +10,11 @@ class FollowResponse(BaseModel):
     created_at: datetime
 
 
+class FollowStatus(BaseModel):
+    username: str
+    is_following: bool
+
+
 class FeedItem(BaseModel):
     username: str
     entry: EntryRead

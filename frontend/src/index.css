@@ -922,6 +922,54 @@ a {
   font-size: 8px;
 }
 
+.profile-follow-control {
+  display: flex;
+  min-width: 118px;
+  justify-content: flex-end;
+}
+
+.follow-button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  color: #171a0e;
+  background: var(--accent);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.follow-button:hover:not(:disabled) {
+  background: #e0ff7b;
+}
+
+.follow-button.following {
+  border-color: rgba(235, 237, 224, 0.18);
+  color: #d3d4ca;
+  background: transparent;
+}
+
+.follow-button.following:hover:not(:disabled) {
+  border-color: rgba(255, 154, 141, 0.35);
+  color: #ff9a8d;
+}
+
+.follow-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.follow-loading {
+  color: #92948b;
+  font-size: 9px;
+}
+
+.follow-error {
+  margin: 10px 0 0;
+}
+
 .stats-loading {
   min-height: 100px;
 }
@@ -1232,6 +1280,160 @@ a {
   position: absolute;
   right: 20px;
   bottom: 3px;
+}
+
+.feed-section {
+  margin-top: 30px;
+}
+
+.feed-heading h2 {
+  margin: 8px 0;
+  color: #f1efe8;
+  font-size: 23px;
+  font-weight: 560;
+  letter-spacing: -0.7px;
+}
+
+.feed-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.feed-item {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid rgba(235, 237, 224, 0.1);
+  border-radius: 8px;
+  background: rgba(21, 23, 21, 0.82);
+}
+
+.feed-avatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgba(211, 243, 107, 0.23);
+  border-radius: 50%;
+  color: var(--accent);
+  background: rgba(211, 243, 107, 0.07);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.feed-item-content {
+  min-width: 0;
+}
+
+.feed-activity {
+  margin: 1px 0 12px;
+  color: #c2c3b9;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.feed-activity strong {
+  color: #f1efe8;
+  font-weight: 650;
+}
+
+.feed-profile-link {
+  padding: 0;
+  border: 0;
+  color: #f1efe8;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+}
+
+.feed-profile-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.feed-activity > span {
+  color: #85877e;
+}
+
+.feed-film {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 13px;
+  padding: 10px;
+  border: 1px solid rgba(235, 237, 224, 0.08);
+  border-radius: 6px;
+  background: rgba(14, 16, 13, 0.48);
+}
+
+.feed-poster {
+  min-height: 108px;
+  overflow: hidden;
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(171, 195, 108, 0.2), transparent 48%),
+    #191d17;
+}
+
+.feed-poster img {
+  width: 100%;
+  height: 100%;
+  min-height: 108px;
+  object-fit: cover;
+  object-position: center 35%;
+}
+
+.feed-poster > span {
+  display: grid;
+  min-height: 108px;
+  place-items: center;
+  color: rgba(211, 243, 107, 0.65);
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.feed-film-info {
+  min-width: 0;
+  padding: 3px 0;
+}
+
+.feed-film-info h3 {
+  margin: 0;
+  color: #efeee7;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.feed-film-info > p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  color: #92948b;
+  font-size: 9px;
+}
+
+.feed-rating {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.feed-film-info blockquote {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 9px 0 0;
+  color: #b7b9ac;
+  font-size: 10px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
 }
 
 .diary {
@@ -1712,6 +1914,15 @@ a {
     border-top: 1px solid rgba(235, 237, 224, 0.08);
   }
 
+  .profile-follow-control {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .profile-follow-control .follow-button {
+    width: 100%;
+  }
+
   .profile-metrics {
     gap: 7px;
   }
@@ -1785,6 +1996,29 @@ a {
 
   .entry-dialog {
     padding: 23px 18px;
+  }
+
+  .feed-item {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 9px;
+    padding: 11px;
+  }
+
+  .feed-avatar {
+    width: 28px;
+    height: 28px;
+  }
+
+  .feed-film {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 9px;
+    padding: 8px;
+  }
+
+  .feed-poster,
+  .feed-poster img,
+  .feed-poster > span {
+    min-height: 90px;
   }
 }
 

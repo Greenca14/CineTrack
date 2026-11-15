@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.dependencies import CurrentUser
 from app.db.models.follow import Follow
 from app.db.session import get_db
-from app.schemas.social import FeedResponse, FollowResponse
+from app.schemas.social import FeedResponse, FollowResponse, FollowStatus
 from app.services.feed_service import get_feed
 from app.services.follow_service import (
     FollowAlreadyExistsError,
@@ -14,11 +14,30 @@ from app.services.follow_service import (
     FollowTargetNotFoundError,
     SelfFollowError,
     follow_user,
+    is_following_user,
     unfollow_user,
 )
 
 router = APIRouter(tags=["social"])
 DbSession = Annotated[AsyncSession, Depends(get_db)]
+
+
+@router.get(
+    "/users/{username}/follow",
+    response_model=FollowStatus,
+)
+async def read_follow_status(
+    username: str,
+    current_user: CurrentUser,
+    db: DbSession,
+) -> FollowStatus:
+    try:
+        is_following = await is_following_user(
+            db, str(current_user.id), username
+        )
+    except FollowTargetNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="User not found") from exc
+    return FollowStatus(username=username, is_following=is_following)
 
 
 @router.post(

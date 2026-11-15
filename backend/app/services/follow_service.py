@@ -47,6 +47,15 @@ async def follow_user(
     return follow
 
 
+async def is_following_user(
+    db: AsyncSession, follower_id: str, username: str
+) -> bool:
+    target = await get_user_by_username(db, username)
+    if target is None:
+        raise FollowTargetNotFoundError
+    return await get_follow(db, follower_id, str(target.id)) is not None
+
+
 async def unfollow_user(
     db: AsyncSession, follower_id: str, username: str
 ) -> None:

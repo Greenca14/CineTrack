@@ -1,5 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { getApiErrorMessage } from '../../../shared/lib/apiError'
+import {
+  useFollowStatus,
+  useFollowUser,
+  useUnfollowUser,
+} from '../../social/hooks/useSocial'
 import { usePublicProfile, useUserStats, useYearCard } from '../hooks/useProfile'
 import { StatsCharts } from './StatsCharts'
 import { WatchHeatmap } from './WatchHeatmap'
@@ -15,14 +20,25 @@ function formatJoinDate(value: string) {
   }).format(new Date(value))
 }
 
-export function Profile() {
-  const [usernameInput, setUsernameInput] = useState('')
-  const [username, setUsername] = useState('')
+export function Profile({
+  currentUsername,
+  initialUsername = '',
+}: {
+  currentUsername: string
+  initialUsername?: string
+}) {
+  const [usernameInput, setUsernameInput] = useState(initialUsername)
+  const [username, setUsername] = useState(initialUsername)
   const [year, setYear] = useState(currentYear())
   const [yearCardError, setYearCardError] = useState('')
+  const [followError, setFollowError] = useState('')
   const profile = usePublicProfile(username)
   const stats = useUserStats(username)
   const yearCard = useYearCard()
+  const followStatus = useFollowStatus(username, username !== currentUsername)
+  const followMutation = useFollowUser()
+  const unfollowMutation = useUnfollowUser()
+  const isOwnProfile = username !== '' && username === currentUsername
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -45,6 +61,21 @@ export function Profile() {
     } catch (error) {
       setYearCardError(
         getApiErrorMessage(error, 'Не удалось создать карточку года.'),
+      )
+    }
+  }
+
+  async function toggleFollow() {
+    setFollowError('')
+    try {
+      if (followStatus.data?.is_following) {
+        await unfollowMutation.mutateAsync(username)
+      } else {
+        await followMutation.mutateAsync(username)
+      }
+    } catch (error) {
+      setFollowError(
+        getApiErrorMessage(error, 'Не удалось изменить подписку. Попробуйте ещё раз.'),
       )
     }
   }
@@ -131,7 +162,42 @@ export function Profile() {
               <div><strong>{profile.data.followers_count}</strong><span>подписчиков</span></div>
               <div><strong>{profile.data.following_count}</strong><span>подписок</span></div>
             </div>
+            {!isOwnProfile && (
+              <div className="profile-follow-control">
+                {followStatus.isLoading ? (
+                  <span className="follow-loading">Проверяем подписку…</span>
+                ) : followStatus.isError ? (
+                  <button
+                    className="text-button"
+                    onClick={() => void followStatus.refetch()}
+                    type="button"
+                  >
+                    Проверить подписку
+                  </button>
+                ) : (
+                  <button
+                    className={
+                      followStatus.data?.is_following
+                        ? 'follow-button following'
+                        : 'follow-button'
+                    }
+                    disabled={followMutation.isPending || unfollowMutation.isPending}
+                    onClick={() => void toggleFollow()}
+                    type="button"
+                  >
+                    {followMutation.isPending || unfollowMutation.isPending
+                      ? 'Сохраняем…'
+                      : followStatus.data?.is_following
+                        ? 'Вы подписаны'
+                        : 'Подписаться'}
+                  </button>
+                )}
+              </div>
+            )}
           </section>
+          {followError && (
+            <p className="form-error follow-error" role="alert">{followError}</p>
+          )}
 
           {stats.isLoading && (
             <div className="diary-state stats-loading">

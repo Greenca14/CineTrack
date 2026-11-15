@@ -10,6 +10,7 @@ import type { FilmSearchItem } from '../features/films/api'
 import type { EntryPayload } from '../features/diary/api'
 import { UserFilmCollection } from '../features/library/components/UserFilmCollection'
 import { useAddToWatchlist } from '../features/library/hooks/useUserFilms'
+import { Feed } from '../features/social/components/Feed'
 import { getApiErrorMessage } from '../shared/lib/apiError'
 import { useAuth } from '../features/auth/hooks/useAuth'
 
@@ -23,8 +24,9 @@ export function HomePage() {
   const { username, logout } = useAuth()
   const navigate = useNavigate()
   const [activeSection, setActiveSection] = useState<
-    'search' | 'diary' | 'watchlist' | 'library' | 'profile'
+    'search' | 'diary' | 'watchlist' | 'library' | 'profile' | 'feed'
   >('search')
+  const [profileUsername, setProfileUsername] = useState('')
   const [selectedFilm, setSelectedFilm] = useState<FilmSearchItem | null>(null)
   const [error, setError] = useState('')
   const createEntry = useCreateEntry()
@@ -128,6 +130,14 @@ export function HomePage() {
           >
             Профиль
           </button>
+          <button
+            aria-current={activeSection === 'feed' ? 'page' : undefined}
+            className={activeSection === 'feed' ? 'home-tab active' : 'home-tab'}
+            onClick={() => setActiveSection('feed')}
+            type="button"
+          >
+            Лента
+          </button>
         </nav>
         {error && <p className="form-error" role="alert">{error}</p>}
         {activeSection === 'search' ? (
@@ -153,8 +163,18 @@ export function HomePage() {
               </div>
             }
           >
-            <Profile />
+            <Profile
+              currentUsername={username ?? ''}
+              initialUsername={profileUsername}
+            />
           </Suspense>
+        ) : activeSection === 'feed' ? (
+          <Feed
+            onOpenProfile={(profile) => {
+              setProfileUsername(profile)
+              setActiveSection('profile')
+            }}
+          />
         ) : (
           <UserFilmCollection type="library" />
         )}
