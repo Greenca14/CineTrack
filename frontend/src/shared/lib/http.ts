@@ -7,6 +7,7 @@ const apiBaseUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
 export const http = axios.create({
   baseURL: apiBaseUrl,
+  timeout: 25_000,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
@@ -15,6 +16,7 @@ export const http = axios.create({
 
 const refreshHttp = axios.create({
   baseURL: apiBaseUrl,
+  timeout: 25_000,
   withCredentials: true,
 })
 

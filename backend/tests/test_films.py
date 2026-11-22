@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from app.core.config import settings
 from app.core.dependencies import get_redis
 from app.db.base import Base
 from app.db.session import get_db
@@ -23,6 +24,14 @@ class FakeRedis:
     async def set(self, key, value, ex):
         self.values[key] = value
         self.expirations[key] = ex
+
+
+@pytest.fixture(autouse=True)
+def clear_provider_memory_cache():
+    """Keep the in-process catalog/search cache from leaking between tests."""
+    poiskkino_service.clear_memory_cache()
+    yield
+    poiskkino_service.clear_memory_cache()
 
 
 @pytest.fixture
@@ -117,7 +126,8 @@ def test_catalog_returns_eight_movies_and_caches(monkeypatch, client):
 
     assert first.status_code == 200
     assert len(first.json()["results"]) == 8
-    assert first.json()["total_pages"] == 25
+    # The demo plan only serves the first pages, so deeper pages are clamped.
+    assert first.json()["total_pages"] == settings.POISKKINO_MAX_PAGE
     assert first.json()["source"] == "poiskkino"
     assert second.json()["source"] == "cache"
     assert provider_calls == [1]

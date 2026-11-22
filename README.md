@@ -82,6 +82,8 @@ Configure `backend\.env`:
 | `REDIS_URL` | Redis connection URL |
 | `POISKKINO_API_KEY` | API key for the film catalog |
 | `POISKKINO_BASE_URL` | Film catalog API base URL |
+| `POISKKINO_MAX_PAGE` | Deepest catalog page the current plan can open; defaults to `10` (demo plan) |
+| `ALLOW_DEGRADED_AUTH_STORE` | When `true` (default), sessions keep working without Redis; refresh-token revocation is disabled and logged |
 
 Configure `frontend\.env`:
 
@@ -96,10 +98,11 @@ origins on ports `5173` and `5174`, using either `localhost` or `127.0.0.1`.
 ## Run locally
 
 Start Redis before running the backend; its address must match `REDIS_URL`.
-Without Redis, film browsing and search can skip caching, but refresh-token
-session restoration is unavailable. Logout still clears the browser cookie.
-On Windows, Redis can run in WSL. The backend also needs a valid PoiskKino API
-key for live film browsing and search.
+Redis stores the shared film cache and the refresh-token revocation list. When
+Redis is unavailable the API keeps working in a degraded mode: the film cache
+falls back to a per-process cache and refresh/logout skip revocation with a
+warning (`ALLOW_DEGRADED_AUTH_STORE`). On Windows, Redis can run in WSL. The
+backend also needs a valid PoiskKino API key for live film browsing and search.
 
 ### Backend
 
@@ -156,7 +159,7 @@ Frontend end-to-end tests are not currently configured.
 | Area | Endpoints |
 |---|---|
 | Health | `GET /health` |
-| Authentication | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` |
+| Authentication | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`; `GET /auth/me` |
 | Films | `GET /films/catalog?page={page}`; `GET /films/search?q={query}&page={page}` |
 | Diary | `GET` and `POST /entries`; `PATCH` and `DELETE /entries/{entry_id}` |
 | Diary import/export | `POST /entries/import`; `GET /entries/export` |

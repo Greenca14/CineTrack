@@ -6,10 +6,10 @@ import {
   useCreateEntry,
 } from '../features/diary/hooks/useEntries'
 import { FilmSearch } from '../features/films/components/FilmSearch'
+import { FilmDetailsDialog } from '../features/films/components/FilmDetailsDialog'
 import type { FilmSearchItem } from '../features/films/api'
 import type { EntryPayload } from '../features/diary/api'
 import { UserFilmCollection } from '../features/library/components/UserFilmCollection'
-import { useAddToWatchlist } from '../features/library/hooks/useUserFilms'
 import { Feed } from '../features/social/components/Feed'
 import { getApiErrorMessage } from '../shared/lib/apiError'
 import { useAuth } from '../features/auth/hooks/useAuth'
@@ -28,9 +28,9 @@ export function HomePage() {
   >('search')
   const [profileUsername, setProfileUsername] = useState('')
   const [selectedFilm, setSelectedFilm] = useState<FilmSearchItem | null>(null)
+  const [detailsFilm, setDetailsFilm] = useState<FilmSearchItem | null>(null)
   const [error, setError] = useState('')
   const createEntry = useCreateEntry()
-  const addToWatchlist = useAddToWatchlist()
 
   async function handleLogout() {
     setError('')
@@ -43,16 +43,6 @@ export function HomePage() {
           logoutError,
           'Не удалось завершить сессию на сервере. Попробуйте ещё раз.',
         ),
-      )
-    }
-  }
-
-  async function handleAddToWatchlist(film: FilmSearchItem) {
-    try {
-      await addToWatchlist.mutateAsync(film)
-    } catch (addError) {
-      throw new Error(
-        getApiErrorMessage(addError, 'Не удалось добавить фильм в список ожидания.'),
       )
     }
   }
@@ -125,7 +115,10 @@ export function HomePage() {
           <button
             aria-current={activeSection === 'profile' ? 'page' : undefined}
             className={activeSection === 'profile' ? 'home-tab active' : 'home-tab'}
-            onClick={() => setActiveSection('profile')}
+            onClick={() => {
+              setProfileUsername('')
+              setActiveSection('profile')
+            }}
             type="button"
           >
             Профиль
@@ -145,10 +138,7 @@ export function HomePage() {
             <p className="app-description home-intro">
               Ищите фильмы в каталоге, чтобы начать собирать свою личную киноисторию.
             </p>
-            <FilmSearch
-              onAddToDiary={setSelectedFilm}
-              onAddToWatchlist={handleAddToWatchlist}
-            />
+            <FilmSearch onOpenFilm={setDetailsFilm} />
           </>
         ) : activeSection === 'diary' ? (
           <Diary />
@@ -166,6 +156,7 @@ export function HomePage() {
             <Profile
               currentUsername={username ?? ''}
               initialUsername={profileUsername}
+              key={profileUsername || username || 'self'}
             />
           </Suspense>
         ) : activeSection === 'feed' ? (
@@ -179,6 +170,16 @@ export function HomePage() {
           <UserFilmCollection type="library" />
         )}
       </section>
+      {detailsFilm && (
+        <FilmDetailsDialog
+          film={detailsFilm}
+          onAddToDiary={(film) => {
+            setDetailsFilm(null)
+            setSelectedFilm(film)
+          }}
+          onClose={() => setDetailsFilm(null)}
+        />
+      )}
       {selectedFilm && (
         <EntryDialog
           film={selectedFilm}

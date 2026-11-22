@@ -27,8 +27,9 @@ export function Profile({
   currentUsername: string
   initialUsername?: string
 }) {
-  const [usernameInput, setUsernameInput] = useState(initialUsername)
-  const [username, setUsername] = useState(initialUsername)
+  const defaultUsername = initialUsername || currentUsername
+  const [usernameInput, setUsernameInput] = useState(defaultUsername)
+  const [username, setUsername] = useState(defaultUsername)
   const [year, setYear] = useState(currentYear())
   const [yearCardError, setYearCardError] = useState('')
   const [followError, setFollowError] = useState('')
@@ -39,6 +40,9 @@ export function Profile({
   const followMutation = useFollowUser()
   const unfollowMutation = useUnfollowUser()
   const isOwnProfile = username !== '' && username === currentUsername
+
+  // The parent re-mounts this component (key = requested or signed-in user),
+  // so the initial state always matches the profile being opened.
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -84,31 +88,51 @@ export function Profile({
     <section className="profile-section" aria-labelledby="profile-section-title">
       <div className="profile-search-header">
         <div>
-          <p className="search-kicker">КИНОИСТОРИЯ</p>
-          <h2 id="profile-section-title">Профиль и статистика</h2>
+          <p className="search-kicker">
+            {isOwnProfile ? 'ВАШ ПРОФИЛЬ' : 'КИНОИСТОРИЯ'}
+          </p>
+          <h2 id="profile-section-title">
+            {isOwnProfile ? 'Ваш профиль и статистика' : 'Профиль и статистика'}
+          </h2>
           <p className="search-description">
-            Найдите профиль по username и посмотрите киноитоги.
+            {isOwnProfile
+              ? 'Введите @username, чтобы посмотреть профиль другого киномана.'
+              : 'Найдите профиль по username и посмотрите киноитоги.'}
           </p>
         </div>
       </div>
 
-      <form className="profile-lookup" onSubmit={handleSubmit}>
-        <label className="profile-username-field">
-          <span className="sr-only">Имя пользователя</span>
-          <span aria-hidden="true">@</span>
-          <input
-            autoComplete="off"
-            maxLength={50}
-            minLength={3}
-            pattern="[a-zA-Z0-9_.-]{3,50}"
-            placeholder="имя пользователя"
-            required
-            value={usernameInput}
-            onChange={(event) => setUsernameInput(event.target.value)}
-          />
-        </label>
-        <button className="search-button" type="submit">Открыть профиль</button>
-      </form>
+      <div className="profile-lookup-row">
+        <form className="profile-lookup" onSubmit={handleSubmit}>
+          <label className="profile-username-field">
+            <span className="sr-only">Имя пользователя</span>
+            <span aria-hidden="true">@</span>
+            <input
+              autoComplete="off"
+              maxLength={50}
+              minLength={3}
+              pattern="[a-zA-Z0-9_.-]{3,50}"
+              placeholder="найти другого пользователя"
+              required
+              value={usernameInput}
+              onChange={(event) => setUsernameInput(event.target.value)}
+            />
+          </label>
+          <button className="search-button" type="submit">Открыть профиль</button>
+        </form>
+        {currentUsername && !isOwnProfile && (
+          <button
+            className="profile-self-button"
+            onClick={() => {
+              setUsername(currentUsername)
+              setUsernameInput(currentUsername)
+            }}
+            type="button"
+          >
+            Мой профиль
+          </button>
+        )}
+      </div>
 
       {!username && (
         <div className="diary-state profile-prompt">
@@ -270,38 +294,40 @@ export function Profile({
                 )}
               </section>
 
-              <section className="year-card-panel">
-                <div>
-                  <p className="search-kicker">ВАШ КИНОГОД</p>
-                  <h3>Соберите год в одну карточку</h3>
-                  <p>Скачайте PNG с итогами ваших просмотров.</p>
-                </div>
-                <div className="year-card-controls">
-                  <label>
-                    <span className="sr-only">Год для карточки</span>
-                    <input
-                      max={currentYear()}
-                      min={1900}
-                      onChange={(event) => setYear(Number(event.target.value))}
-                      type="number"
-                      value={year}
-                    />
-                  </label>
-                  <button
-                    className="search-button"
-                    disabled={yearCard.isPending || year > currentYear() || year < 1900}
-                    onClick={() => void downloadYearCard()}
-                    type="button"
-                  >
-                    {yearCard.isPending ? 'Готовим…' : 'Скачать PNG'}
-                  </button>
-                </div>
-                {yearCardError && (
-                  <p className="form-error year-card-error" role="alert">
-                    {yearCardError}
-                  </p>
-                )}
-              </section>
+              {isOwnProfile && (
+                <section className="year-card-panel">
+                  <div>
+                    <p className="search-kicker">ВАШ КИНОГОД</p>
+                    <h3>Соберите год в одну карточку</h3>
+                    <p>Скачайте PNG с итогами ваших просмотров.</p>
+                  </div>
+                  <div className="year-card-controls">
+                    <label>
+                      <span className="sr-only">Год для карточки</span>
+                      <input
+                        max={currentYear()}
+                        min={1900}
+                        onChange={(event) => setYear(Number(event.target.value))}
+                        type="number"
+                        value={year}
+                      />
+                    </label>
+                    <button
+                      className="search-button"
+                      disabled={yearCard.isPending || year > currentYear() || year < 1900}
+                      onClick={() => void downloadYearCard()}
+                      type="button"
+                    >
+                      {yearCard.isPending ? 'Готовим…' : 'Скачать PNG'}
+                    </button>
+                  </div>
+                  {yearCardError && (
+                    <p className="form-error year-card-error" role="alert">
+                      {yearCardError}
+                    </p>
+                  )}
+                </section>
+              )}
             </>
           )}
         </>

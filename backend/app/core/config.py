@@ -22,5 +22,11 @@ class Settings(BaseSettings):
 
     POISKKINO_API_KEY: str
     POISKKINO_BASE_URL: str = "https://api.poiskkino.dev/v1.4"
+    # The demo PoiskKino plan serves only pages 1..10. Raise this after
+    # upgrading the plan so the UI can advertise deeper pages.
+    POISKKINO_MAX_PAGE: int = 10
+    # Without Redis the app keeps working: sessions lose token revocation and
+    # the search cache falls back to an in-process cache.
+    ALLOW_DEGRADED_AUTH_STORE: bool = True
 
 settings = Settings()

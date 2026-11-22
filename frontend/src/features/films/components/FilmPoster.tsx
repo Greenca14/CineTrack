@@ -3,24 +3,29 @@ import type { FilmSearchItem } from '../api'
 
 type FilmPosterProps = {
   film: FilmSearchItem
-  onAddToDiary: (film: FilmSearchItem) => void
-  onAddToWatchlist: (film: FilmSearchItem) => Promise<void>
+  onOpen: (film: FilmSearchItem) => void
 }
 
-export function FilmPoster({
-  film,
-  onAddToDiary,
-  onAddToWatchlist,
-}: FilmPosterProps) {
+export function FilmPoster({ film, onOpen }: FilmPosterProps) {
   const [imageFailed, setImageFailed] = useState(false)
-  const [isAddingToWatchlist, setIsAddingToWatchlist] = useState(false)
-  const [watchlistMessage, setWatchlistMessage] = useState('')
   const hasPoster = Boolean(film.poster_url && !imageFailed)
   const rating =
     typeof film.rating_kp === 'number' ? film.rating_kp.toFixed(1) : null
 
   return (
-    <article className="film-card">
+    <article
+      aria-label={`Открыть карточку фильма «${film.title}»`}
+      className="film-card film-card-clickable"
+      onClick={() => onOpen(film)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onOpen(film)
+        }
+      }}
+      role="button"
+      tabIndex={0}
+    >
       <div className="film-art">
         {hasPoster ? (
           <img
@@ -53,42 +58,7 @@ export function FilmPoster({
         {film.description && (
           <p className="film-description">{film.description}</p>
         )}
-        <button
-          className="add-to-diary-button"
-          onClick={() => onAddToDiary(film)}
-          type="button"
-        >
-          + Добавить в дневник
-        </button>
-        <button
-          className="add-to-watchlist-button"
-          disabled={isAddingToWatchlist}
-          onClick={async () => {
-            setWatchlistMessage('')
-            setIsAddingToWatchlist(true)
-            try {
-              await onAddToWatchlist(film)
-              setWatchlistMessage('Добавлен в список')
-            } catch (error) {
-              setWatchlistMessage(
-                error instanceof Error ? error.message : 'Не удалось добавить фильм',
-              )
-            } finally {
-              setIsAddingToWatchlist(false)
-            }
-          }}
-          type="button"
-        >
-          {isAddingToWatchlist ? 'Добавляем…' : '+ В список ожидания'}
-        </button>
-        {watchlistMessage && (
-          <p
-            className={watchlistMessage.startsWith('Добавлен') ? 'film-action-feedback' : 'film-action-feedback error'}
-            role={watchlistMessage.startsWith('Добавлен') ? 'status' : 'alert'}
-          >
-            {watchlistMessage}
-          </p>
-        )}
+        <span className="film-open-hint">Подробнее и действия →</span>
       </div>
     </article>
   )

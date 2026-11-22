@@ -4,6 +4,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import {
+  addToLibrary,
   addToWatchlist,
   getLibrary,
   getWatchlist,
@@ -37,6 +38,25 @@ export function useAddToWatchlist() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['watchlist'] })
       void queryClient.invalidateQueries({ queryKey: ['library'] })
+    },
+  })
+}
+
+export function useAddToLibrary() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      film,
+      status,
+      isFavorite,
+    }: {
+      film: FilmSearchItem
+      status: FilmStatus
+      isFavorite?: boolean
+    }) => addToLibrary(film, status, isFavorite),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['library'] })
+      void queryClient.invalidateQueries({ queryKey: ['watchlist'] })
     },
   })
 }

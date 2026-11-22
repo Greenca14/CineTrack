@@ -6,11 +6,10 @@ import { useFilmCatalog, useFilmSearch } from '../hooks/useFilmSearch'
 import type { FilmSearchItem } from '../api'
 
 type FilmSearchProps = {
-  onAddToDiary: (film: FilmSearchItem) => void
-  onAddToWatchlist: (film: FilmSearchItem) => Promise<void>
+  onOpenFilm: (film: FilmSearchItem) => void
 }
 
-export function FilmSearch({ onAddToDiary, onAddToWatchlist }: FilmSearchProps) {
+export function FilmSearch({ onOpenFilm }: FilmSearchProps) {
   const [input, setInput] = useState('')
   const [page, setPage] = useState(1)
   const query = useDebounce(input.trim(), 350)
@@ -126,8 +125,7 @@ export function FilmSearch({ onAddToDiary, onAddToWatchlist }: FilmSearchProps) 
                   <FilmPoster
                     film={film}
                     key={film.kinopoisk_id}
-                    onAddToDiary={onAddToDiary}
-                    onAddToWatchlist={onAddToWatchlist}
+                    onOpen={onOpenFilm}
                   />
                 ))}
               </div>

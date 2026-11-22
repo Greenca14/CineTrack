@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import {
   useCallback,
@@ -9,6 +10,7 @@ import {
 import {
   login as loginRequest,
   logout as logoutRequest,
+  me as meRequest,
   refresh as refreshRequest,
   register as registerRequest,
 } from '../api'
@@ -17,6 +19,7 @@ import { setAccessToken } from '../../../shared/lib/http'
 import { AuthContext } from './authContext'
 
 export function AuthProvider({ children }: PropsWithChildren) {
+  const queryClient = useQueryClient()
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [sessionError, setSessionError] = useState<string | null>(null)
@@ -26,6 +29,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setAccessToken(null)
     setIsAuthenticated(false)
     setUsername(null)
+    // Never show the previous account's diary, library or profile to the next user.
+    queryClient.clear()
+  }, [queryClient])
+
+  const loadCurrentUser = useCallback(async () => {
+    const profile = await meRequest()
+    setUsername(profile.username)
+    return profile
   }, [])
 
   useEffect(() => {
@@ -34,14 +45,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
     async function restoreSession() {
       try {
         const token = await refreshRequest()
-        if (active) {
-          setAccessToken(token.access_token)
-          setIsAuthenticated(true)
-        }
+        if (!active) return
+        setAccessToken(token.access_token)
+        const profile = await meRequest()
+        if (!active) return
+        setUsername(profile.username)
+        setIsAuthenticated(true)
       } catch (error) {
+        if (!active) return
         clearSession()
         if (
-          active &&
           !(axios.isAxiosError(error) && error.response?.status === 401)
         ) {
           setSessionError(
@@ -74,13 +87,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, [clearSession])
 
-  const login = useCallback(async (payload: Parameters<typeof loginRequest>[0]) => {
-    const token = await loginRequest(payload)
-    setAccessToken(token.access_token)
-    setIsAuthenticated(true)
-    setSessionError(null)
-    setUsername(null)
-  }, [])
+  const login = useCallback(
+    async (payload: Parameters<typeof loginRequest>[0]) => {
+      const token = await loginRequest(payload)
+      setAccessToken(token.access_token)
+      try {
+        await loadCurrentUser()
+      } catch {
+        // The token is valid even if the profile call failed; retry lazily.
+        setUsername(null)
+      }
+      setIsAuthenticated(true)
+      setSessionError(null)
+    },
+    [loadCurrentUser],
+  )
 
   const register = useCallback(
     async (payload: Parameters<typeof registerRequest>[0]) => {
@@ -98,9 +119,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
   )
 
   const logout = useCallback(async () => {
-    await logoutRequest()
-    clearSession()
-    setSessionError(null)
+    try {
+      await logoutRequest()
+    } catch {
+      // A failed server-side logout must still end the local session.
+    } finally {
+      clearSession()
+      setSessionError(null)
+    }
   }, [clearSession])
 
   const value = useMemo(

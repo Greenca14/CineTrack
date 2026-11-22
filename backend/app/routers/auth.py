@@ -11,7 +11,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.dependencies import get_redis
+from app.core.dependencies import CurrentUser, get_redis
 from app.core.security import create_token, decode_token
 from app.db.session import get_db
 from app.repositories.user_repo import get_user_by_id
@@ -129,6 +129,16 @@ async def login(data: LoginRequest, response: Response, db: DbSession) -> TokenR
     )
 
 
+@router.get("/me", response_model=UserPublic)
+async def read_current_user(current_user: CurrentUser) -> UserPublic:
+    """Return the account behind the access token."""
+    return UserPublic(
+        id=str(current_user.id),
+        email=current_user.email,
+        username=current_user.username,
+    )
+
+
 @router.post("/refresh", response_model=TokenResponse)
 async def refresh(
     request: Request,
@@ -149,16 +159,23 @@ async def refresh(
         ) from exc
 
     try:
-        if await _is_refresh_token_revoked(redis, token, payload):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid or expired refresh token",
-            )
+        revoked = await _is_refresh_token_revoked(redis, token, payload)
     except RedisError as exc:
+        if not settings.ALLOW_DEGRADED_AUTH_STORE:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Token service is temporarily unavailable",
+            ) from exc
+        logger.warning(
+            "Refresh token revocation check skipped (Redis unavailable): %s",
+            type(exc).__name__,
+        )
+        revoked = False
+    if revoked:
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Token service is temporarily unavailable",
-        ) from exc
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token",
+        )
 
     user = await get_user_by_id(db, user_id)
     if user is None:
@@ -172,10 +189,16 @@ async def refresh(
             redis, token, payload, only_if_unused=True
         )
     except RedisError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Token service is temporarily unavailable",
-        ) from exc
+        if not settings.ALLOW_DEGRADED_AUTH_STORE:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Token service is temporarily unavailable",
+            ) from exc
+        logger.warning(
+            "Refresh token rotation skipped (Redis unavailable): %s",
+            type(exc).__name__,
+        )
+        token_consumed = True
     if not token_consumed:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

@@ -49,6 +49,19 @@ export async function addToWatchlist(film: FilmSearchItem) {
   return data
 }
 
+export async function addToLibrary(
+  film: FilmSearchItem,
+  status: FilmStatus = 'planned',
+  isFavorite = false,
+) {
+  const { data } = await http.post<UserFilm>('/library', {
+    film,
+    status,
+    is_favorite: isFavorite,
+  })
+  return data
+}
+
 export async function updateLibraryItem(
   userFilmId: string,
   payload: { status?: FilmStatus; is_favorite?: boolean },
