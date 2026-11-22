@@ -130,13 +130,21 @@ export function FilmDetailsDialog({
   const ratingImdb =
     typeof film.rating_imdb === 'number' ? film.rating_imdb.toFixed(1) : null
   const busy = addToWatchlist.isPending || addToLibrary.isPending
+  // The list payload is a summary; the detail payload carries the full text,
+  // slogan, countries and ratings, so prefer it when it has arrived.
+  const slogan = details?.slogan ?? film.slogan
+  const description = details?.description ?? film.description
+  const countries =
+    film.countries.length > 0 ? film.countries : (details?.countries ?? [])
+  const ageRating = film.age_rating ?? details?.age_rating ?? null
+  const votes = film.votes_kp ?? details?.votes_kp ?? null
   const meta: string[] = [yearRange(film)]
   if (film.is_series) {
     meta.push(seriesSummary(film, details))
   } else if (film.runtime) {
     meta.push(`${film.runtime} мин`)
   }
-  if (film.age_rating) meta.push(`${film.age_rating}+`)
+  if (ageRating) meta.push(`${ageRating}+`)
 
   const facts: { label: string; value: string }[] = []
   if (details?.premiere_world) {
@@ -152,8 +160,8 @@ export function FilmDetailsDialog({
   if (details?.fees_world) {
     facts.push({ label: 'Сборы в мире', value: details.fees_world })
   }
-  if (film.countries.length > 0) {
-    facts.push({ label: 'Страны', value: film.countries.join(', ') })
+  if (countries.length > 0) {
+    facts.push({ label: 'Страны', value: countries.join(', ') })
   }
   if (details?.rating_mpaa) {
     facts.push({ label: 'Рейтинг MPAA', value: details.rating_mpaa })
@@ -220,9 +228,7 @@ export function FilmDetailsDialog({
             {film.original_title && (
               <p className="film-dialog-original">{film.original_title}</p>
             )}
-            {film.slogan && (
-              <p className="film-dialog-slogan">«{film.slogan}»</p>
-            )}
+            {slogan && <p className="film-dialog-slogan">«{slogan}»</p>}
 
             <p className="film-dialog-meta">{meta.join(' · ')}</p>
 
@@ -237,9 +243,9 @@ export function FilmDetailsDialog({
                   IMDb <strong>{ratingImdb}</strong>
                 </span>
               )}
-              {film.votes_kp ? (
+              {votes ? (
                 <span className="rating-votes">
-                  {formatNumber(film.votes_kp)} оценок
+                  {formatNumber(votes)} оценок
                 </span>
               ) : null}
             </div>
@@ -253,7 +259,7 @@ export function FilmDetailsDialog({
             )}
 
             <p className="film-dialog-description">
-              {film.description ?? 'Описание для этого фильма пока недоступно.'}
+              {description ?? 'Описание для этого фильма пока недоступно.'}
             </p>
 
             {detailsQuery.isLoading && (
