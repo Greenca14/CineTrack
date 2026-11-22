@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import time
+from datetime import date
 from typing import Any
 
 import httpx
@@ -11,12 +12,12 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.core.config import settings
-from app.schemas.film import FilmSearchItem
+from app.schemas.film import FilmDetails, FilmSearchItem
 
 logger = logging.getLogger(__name__)
 SEARCH_CACHE_TTL_SECONDS = 24 * 60 * 60
 SEARCH_PAGE_SIZE = 10
-CATALOG_PAGE_SIZE = 8
+CATALOG_PAGE_SIZE = 10
 REQUEST_TIMEOUT = httpx.Timeout(20.0, connect=6.0)
 MAX_ATTEMPTS = 3
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
@@ -132,6 +133,56 @@ def _first_name(movie: dict[str, Any]) -> str | None:
     return None
 
 
+def _image_url(value: Any) -> str | None:
+    if isinstance(value, str):
+        return _clean_text(value)
+    return _clean_text(_nested_value(value, "url"))
+
+
+def _format_money(value: Any) -> str | None:
+    if not isinstance(value, dict):
+        return None
+    amount = value.get("value")
+    if not isinstance(amount, (int, float)) or amount <= 0:
+        return None
+    currency = _clean_text(value.get("currency")) or ""
+    formatted = f"{int(amount):,}".replace(",", " ")
+    return f"{formatted} {currency}".strip()
+
+
+def _parse_date(value: Any) -> date | None:
+    if not isinstance(value, str) or len(value) < 10:
+        return None
+    try:
+        return date.fromisoformat(value[:10])
+    except ValueError:
+        return None
+
+
+def _country_names(movie: dict[str, Any]) -> list[str]:
+    countries = movie.get("countries")
+    if not isinstance(countries, list):
+        return []
+    names = [
+        _nested_value(country, "name")
+        for country in countries
+        if isinstance(country, dict)
+    ]
+    return [name for name in names if isinstance(name, str) and name]
+
+
+def _series_years(movie: dict[str, Any]) -> int | None:
+    release_years = movie.get("releaseYears")
+    if not isinstance(release_years, list):
+        return None
+    for item in release_years:
+        if isinstance(item, dict):
+            end = item.get("end")
+            if isinstance(end, int):
+                return end
+    return None
+
+
 def _map_movie(movie: dict[str, Any]) -> FilmSearchItem:
     try:
         movie_id = int(movie.get("id", movie.get("kinopoiskId")))
@@ -163,14 +214,26 @@ def _map_movie(movie: dict[str, Any]) -> FilmSearchItem:
         original_title = None
 
     runtime = movie.get("movieLength") or None
-    if not runtime and (movie.get("isSeries") or movie.get("type") == "tv-series"):
-        runtime = movie.get("seriesLength") or None
+    is_series = bool(movie.get("isSeries")) or movie.get("type") == "tv-series"
+    episodes = movie.get("totalSeriesLength")
+    if not isinstance(episodes, int) or episodes <= 0:
+        episodes = None
+    episode_runtime = movie.get("seriesLength")
+    if not isinstance(episode_runtime, int) or episode_runtime <= 0:
+        episode_runtime = None
+    votes = movie.get("votes") or {}
+    votes_kp = _nested_value(votes, "kp")
+    if not isinstance(votes_kp, int):
+        votes_kp = None
+    external_id = movie.get("externalId") or {}
+    imdb_id = _clean_text(_nested_value(external_id, "imdb"))
 
     return FilmSearchItem(
         kinopoisk_id=movie_id,
         title=title,
         original_title=original_title,
         year=movie.get("year"),
+        year_end=_series_years(movie),
         poster_url=poster_url,
         genres=[name for name in genre_names if isinstance(name, str) and name],
         runtime=runtime,
@@ -178,7 +241,61 @@ def _map_movie(movie: dict[str, Any]) -> FilmSearchItem:
         or _clean_text(movie.get("shortDescription")),
         rating_kp=_nested_value(rating, "kp") or movie.get("rating_kp"),
         rating_imdb=_nested_value(rating, "imdb") or movie.get("rating_imdb"),
+        is_series=is_series,
+        episodes=episodes,
+        episode_runtime=episode_runtime,
+        countries=_country_names(movie),
+        age_rating=movie.get("ageRating") if isinstance(movie.get("ageRating"), int) else None,
+        votes_kp=votes_kp,
+        imdb_id=imdb_id,
+        slogan=_clean_text(movie.get("slogan")),
     )
+
+
+def _map_movie_details(movie: dict[str, Any]) -> FilmDetails:
+    base = _map_movie(movie)
+    premiere = movie.get("premiere") or {}
+    fees = movie.get("fees") or {}
+    awards = movie.get("awards")
+    top250 = movie.get("top250")
+
+    directors: list[str] = []
+    actors: list[str] = []
+    persons = movie.get("persons")
+    if isinstance(persons, list):
+        for person in persons:
+            if not isinstance(person, dict):
+                continue
+            person_name = _clean_text(person.get("name")) or _clean_text(
+                person.get("enName")
+            )
+            if not person_name:
+                continue
+            profession = person.get("enProfession")
+            if profession == "director" and len(directors) < 3:
+                directors.append(person_name)
+            elif profession == "actor" and len(actors) < 8:
+                actors.append(person_name)
+
+    world_fees = _nested_value(fees, "world")
+    mpaa = _clean_text(movie.get("ratingMpaa"))
+
+    return FilmDetails(
+        **base.model_dump(),
+        rating_mpaa=mpaa.upper() if mpaa else None,
+        backdrop_url=_image_url(movie.get("backdrop")),
+        budget=_format_money(movie.get("budget")),
+        fees_world=_format_money(world_fees),
+        premiere_world=_parse_date(_nested_value(premiere, "world")),
+        premiere_russia=_parse_date(_nested_value(premiere, "russia")),
+        top250=top250 if isinstance(top250, int) and 0 < top250 < 251 else None,
+        awards_count=(
+            len(awards) if isinstance(awards, list) and awards else None
+        ),
+        directors=directors,
+        actors=actors,
+    )
+
 
 
 def _map_movies(docs: Any) -> list[FilmSearchItem]:
@@ -416,3 +533,65 @@ async def browse_films(
     total_pages = _normalize_total_pages(payload)
     await _store_cache(redis, key, results, total_pages)
     return results, total_pages, "poiskkino"
+
+
+async def _fetch_season_stats(
+    kinopoisk_id: int,
+) -> tuple[int | None, int | None]:
+    """Return (seasons_count, episodes_count) for a series.
+
+    The movie payload often omits the episode count, but the season endpoint
+    reports ``episodesCount`` per season.
+    """
+    try:
+        payload = await _provider_get_json(
+            "/season", {"movieId": kinopoisk_id, "limit": 50}
+        )
+    except PoiskKinoError as exc:
+        logger.warning("PoiskKino season request failed: %s", exc)
+        return None, None
+
+    docs = payload.get("docs")
+    if not isinstance(docs, list):
+        return None, None
+    seasons = [item for item in docs if isinstance(item, dict)]
+    if not seasons:
+        return None, None
+
+    total = payload.get("total")
+    seasons_count = total if isinstance(total, int) and total > 0 else len(seasons)
+    episodes = sum(
+        item["episodesCount"]
+        for item in seasons
+        if isinstance(item.get("episodesCount"), int) and item["episodesCount"] > 0
+    )
+    return seasons_count, episodes or None
+
+
+async def fetch_film_details(redis: Redis, kinopoisk_id: int) -> FilmDetails:
+    """Full film card from the provider, cached per Kinopoisk id."""
+    key = f"poiskkino:movie:{kinopoisk_id}"
+
+    cached = await _cache_read(redis, key)
+    if cached:
+        try:
+            return FilmDetails.model_validate_json(cached)
+        except (TypeError, ValueError):
+            logger.warning("Ignoring malformed PoiskKino movie cache entry")
+
+    payload = await _provider_get_json(f"/movie/{kinopoisk_id}", {})
+    if not isinstance(payload, dict) or payload.get("id") is None:
+        raise PoiskKinoError("PoiskKino returned an unexpected movie response")
+
+    details = _map_movie_details(payload)
+    if details.is_series:
+        seasons_count, episodes = await _fetch_season_stats(kinopoisk_id)
+        details = details.model_copy(
+            update={
+                "seasons_count": seasons_count,
+                "episodes": details.episodes or episodes,
+            }
+        )
+
+    await _cache_write(redis, key, details.model_dump_json())
+    return details

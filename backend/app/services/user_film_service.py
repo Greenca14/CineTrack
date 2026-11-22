@@ -1,7 +1,6 @@
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models.film import Film
 from app.db.models.user_film import FilmStatus, UserFilm
 from app.repositories.user_film_repo import (
     get_film_by_kinopoisk_id,
@@ -9,6 +8,7 @@ from app.repositories.user_film_repo import (
     list_user_films,
 )
 from app.schemas.user_film import UserFilmCreate, UserFilmUpdate
+from app.utils.film_mapper import film_from_schema
 
 
 class UserFilmNotFoundError(Exception):
@@ -29,18 +29,7 @@ async def create_user_film(
     film_data = data.film
     film = await get_film_by_kinopoisk_id(db, film_data.kinopoisk_id)
     if film is None:
-        film = Film(
-            kinopoisk_id=film_data.kinopoisk_id,
-            title=film_data.title,
-            original_title=film_data.original_title,
-            year=film_data.year,
-            poster_path=film_data.poster_url,
-            genres=film_data.genres,
-            runtime=film_data.runtime,
-            description=film_data.description,
-            rating_kp=film_data.rating_kp,
-            rating_imdb=film_data.rating_imdb,
-        )
+        film = film_from_schema(film_data)
         db.add(film)
         await db.flush()
 

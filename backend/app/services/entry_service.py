@@ -17,6 +17,7 @@ from app.repositories.entry_repo import (
     list_existing_entry_keys,
 )
 from app.schemas.entry import EntryCreate, EntryUpdate
+from app.utils.film_mapper import film_from_schema
 
 
 class EntryNotFoundError(Exception):
@@ -222,18 +223,7 @@ async def create_entry(db: AsyncSession, user_id: str, data: EntryCreate) -> Ent
     film_data = data.film
     film = await get_film_by_kinopoisk_id(db, film_data.kinopoisk_id)
     if film is None:
-        film = Film(
-            kinopoisk_id=film_data.kinopoisk_id,
-            title=film_data.title,
-            original_title=film_data.original_title,
-            year=film_data.year,
-            poster_path=film_data.poster_url,
-            genres=film_data.genres,
-            runtime=film_data.runtime,
-            description=film_data.description,
-            rating_kp=film_data.rating_kp,
-            rating_imdb=film_data.rating_imdb,
-        )
+        film = film_from_schema(film_data)
         db.add(film)
         await db.flush()
 

@@ -3,13 +3,8 @@ import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { getApiErrorMessage } from '../../../shared/lib/apiError'
 import { FilmPoster } from './FilmPoster'
 import { useFilmCatalog, useFilmSearch } from '../hooks/useFilmSearch'
-import type { FilmSearchItem } from '../api'
 
-type FilmSearchProps = {
-  onOpenFilm: (film: FilmSearchItem) => void
-}
-
-export function FilmSearch({ onOpenFilm }: FilmSearchProps) {
+export function FilmSearch() {
   const [input, setInput] = useState('')
   const [page, setPage] = useState(1)
   const query = useDebounce(input.trim(), 350)
@@ -122,11 +117,7 @@ export function FilmSearch({ onOpenFilm }: FilmSearchProps) {
             ) : (
               <div className="film-grid">
                 {results.data.results.map((film) => (
-                  <FilmPoster
-                    film={film}
-                    key={film.kinopoisk_id}
-                    onOpen={onOpenFilm}
-                  />
+                  <FilmPoster film={film} key={film.kinopoisk_id} />
                 ))}
               </div>
             )}

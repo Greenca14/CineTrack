@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Diary } from '../features/diary/components/Diary'
 import { EntryDialog } from '../features/diary/components/EntryDialog'
@@ -7,6 +7,7 @@ import {
 } from '../features/diary/hooks/useEntries'
 import { FilmSearch } from '../features/films/components/FilmSearch'
 import { FilmDetailsDialog } from '../features/films/components/FilmDetailsDialog'
+import { FilmDialogContext } from '../features/films/context/FilmDialogContext'
 import type { FilmSearchItem } from '../features/films/api'
 import type { EntryPayload } from '../features/diary/api'
 import { UserFilmCollection } from '../features/library/components/UserFilmCollection'
@@ -31,6 +32,9 @@ export function HomePage() {
   const [detailsFilm, setDetailsFilm] = useState<FilmSearchItem | null>(null)
   const [error, setError] = useState('')
   const createEntry = useCreateEntry()
+  const openFilm = useCallback((film: FilmSearchItem) => {
+    setDetailsFilm(film)
+  }, [])
 
   async function handleLogout() {
     setError('')
@@ -63,7 +67,8 @@ export function HomePage() {
   }
 
   return (
-    <main className="home-shell">
+    <FilmDialogContext.Provider value={openFilm}>
+      <main className="home-shell">
       <header className="home-header">
         <div className="brand" aria-label="CineTrack">
           <span className="brand-mark" aria-hidden="true">C</span>
@@ -141,7 +146,7 @@ export function HomePage() {
             <p className="app-description home-intro">
               Ищите фильмы в каталоге, чтобы начать собирать свою личную киноисторию.
             </p>
-            <FilmSearch onOpenFilm={setDetailsFilm} />
+            <FilmSearch />
           </>
         ) : activeSection === 'diary' ? (
           <Diary />
@@ -191,6 +196,7 @@ export function HomePage() {
           onSave={handleCreateEntry}
         />
       )}
-    </main>
+      </main>
+    </FilmDialogContext.Provider>
   )
 }

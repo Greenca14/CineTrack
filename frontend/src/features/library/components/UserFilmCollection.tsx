@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { getApiErrorMessage } from '../../../shared/lib/apiError'
+import { useOpenFilm } from '../../films/context/FilmDialogContext'
 import {
   useLibrary,
   useRemoveLibraryItem,
@@ -48,21 +49,30 @@ function UserFilmCard({
   onRemove: (item: UserFilm) => void
 }) {
   const [imageFailed, setImageFailed] = useState(false)
+  const openFilm = useOpenFilm()
   const showPoster = Boolean(item.film.poster_url && !imageFailed)
 
   return (
     <article className="collection-card">
       <div className="collection-poster">
-        {showPoster ? (
-          <img
-            alt={`Постер фильма «${item.film.title}»`}
-            loading="lazy"
-            onError={() => setImageFailed(true)}
-            src={item.film.poster_url ?? undefined}
-          />
-        ) : (
-          <span aria-label="Постер отсутствует">C</span>
-        )}
+        <button
+          aria-label={`Подробнее о фильме «${item.film.title}»`}
+          className="poster-open"
+          onClick={() => openFilm(item.film)}
+          type="button"
+        >
+          {showPoster ? (
+            <img
+              alt={`Постер фильма «${item.film.title}»`}
+              loading="lazy"
+              onError={() => setImageFailed(true)}
+              src={item.film.poster_url ?? undefined}
+            />
+          ) : (
+            <span aria-label="Постер отсутствует">C</span>
+          )}
+        </button>
+        {item.film.is_series && <span className="series-badge">СЕРИАЛ</span>}
         {item.film.rating_kp != null && (
           <span className="collection-rating">
             ★ {item.film.rating_kp.toFixed(1)}
@@ -70,8 +80,19 @@ function UserFilmCard({
         )}
       </div>
       <div className="collection-info">
-        <h3 title={item.film.title}>{item.film.title}</h3>
-        <p className="film-year">{item.film.year ?? 'Год неизвестен'}</p>
+        <h3 title={item.film.title}>
+          <button
+            className="film-title-button"
+            onClick={() => openFilm(item.film)}
+            type="button"
+          >
+            {item.film.title}
+          </button>
+        </h3>
+        <p className="film-year">
+          {item.film.year ?? 'Год неизвестен'}
+          {item.film.is_series ? ' · сериал' : ''}
+        </p>
         {item.film.genres.length > 0 && (
           <div className="genre-list">
             {item.film.genres.slice(0, 2).map((genre) => (

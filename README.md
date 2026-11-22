@@ -7,7 +7,9 @@ their activity with other users.
 ## Features
 
 - Register, sign in, restore a session, and sign out.
-- Browse a paginated, 8-film popular catalog and search PoiskKino.
+- Browse a paginated, 10-film popular catalog and search PoiskKino.
+- Open a film card with the full description, series/seasons data, ratings,
+  cast, budget and premiere details.
 - Add diary entries with a rating, review, watch date, and rewatch flag.
 - Edit, filter, paginate, import, and export diary entries.
 - Import and export diary data as CSV.
@@ -160,7 +162,7 @@ Frontend end-to-end tests are not currently configured.
 |---|---|
 | Health | `GET /health` |
 | Authentication | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`; `GET /auth/me` |
-| Films | `GET /films/catalog?page={page}`; `GET /films/search?q={query}&page={page}` |
+| Films | `GET /films/catalog?page={page}`; `GET /films/search?q={query}&page={page}`; `GET /films/{kinopoisk_id}` |
 | Diary | `GET` and `POST /entries`; `PATCH` and `DELETE /entries/{entry_id}` |
 | Diary import/export | `POST /entries/import`; `GET /entries/export` |
 | Library | `GET` and `POST /library`; `PATCH` and `DELETE /library/{user_film_id}` |

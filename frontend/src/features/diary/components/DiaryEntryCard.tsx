@@ -1,3 +1,4 @@
+import { useOpenFilm } from '../../films/context/FilmDialogContext'
 import type { DiaryEntry } from '../api'
 
 type DiaryEntryCardProps = {
@@ -21,25 +22,43 @@ export function DiaryEntryCard({
   onEdit,
   onDelete,
 }: DiaryEntryCardProps) {
+  const openFilm = useOpenFilm()
+
   return (
     <article className="diary-entry">
       <div className="diary-entry-poster">
-        {entry.film.poster_url ? (
-          <img
-            alt={`Постер фильма «${entry.film.title}»`}
-            loading="lazy"
-            src={entry.film.poster_url}
-          />
-        ) : (
-          <span aria-label="Постер отсутствует">C</span>
-        )}
+        <button
+          aria-label={`Подробнее о фильме «${entry.film.title}»`}
+          className="poster-open"
+          onClick={() => openFilm(entry.film)}
+          type="button"
+        >
+          {entry.film.poster_url ? (
+            <img
+              alt={`Постер фильма «${entry.film.title}»`}
+              loading="lazy"
+              src={entry.film.poster_url}
+            />
+          ) : (
+            <span aria-label="Постер отсутствует">C</span>
+          )}
+        </button>
       </div>
       <div className="diary-entry-content">
         <div className="diary-entry-topline">
           <div>
-            <h3>{entry.film.title}</h3>
+            <h3>
+              <button
+                className="film-title-button"
+                onClick={() => openFilm(entry.film)}
+                type="button"
+              >
+                {entry.film.title}
+              </button>
+            </h3>
             <p className="film-year">
               {entry.film.year ?? 'Год неизвестен'}
+              {entry.film.is_series ? ' · сериал' : ''}
               {' · '}
               {formatWatchedDate(entry.watched_at)}
               {entry.is_rewatch && <span className="rewatch-badge">ПЕРЕСМОТР</span>}

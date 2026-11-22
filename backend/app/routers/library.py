@@ -4,10 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import CurrentUser
-from app.db.models.film import Film
 from app.db.models.user_film import FilmStatus, UserFilm
 from app.db.session import get_db
-from app.schemas.film import FilmSearchItem
 from app.schemas.user_film import (
     UserFilmCreate,
     UserFilmListResponse,
@@ -23,27 +21,16 @@ from app.services.user_film_service import (
     get_user_library,
     update_user_film,
 )
+from app.utils.film_mapper import to_film_search_item
 
 router = APIRouter(tags=["library"])
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 
 
 def _to_user_film_read(user_film: UserFilm) -> UserFilmRead:
-    film: Film = user_film.film
     return UserFilmRead(
         id=user_film.id,
-        film=FilmSearchItem(
-            kinopoisk_id=film.kinopoisk_id,
-            title=film.title,
-            original_title=film.original_title,
-            year=film.year,
-            poster_url=film.poster_path,
-            genres=film.genres or [],
-            runtime=film.runtime,
-            description=film.description,
-            rating_kp=float(film.rating_kp) if film.rating_kp is not None else None,
-            rating_imdb=float(film.rating_imdb) if film.rating_imdb is not None else None,
-        ),
+        film=to_film_search_item(user_film.film),
         status=FilmStatus(user_film.status),
         is_favorite=user_film.is_favorite,
         created_at=user_film.created_at,

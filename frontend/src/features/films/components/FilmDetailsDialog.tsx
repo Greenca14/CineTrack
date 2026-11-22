@@ -5,7 +5,8 @@ import {
   useAddToLibrary,
   useAddToWatchlist,
 } from '../../library/hooks/useUserFilms'
-import type { FilmSearchItem } from '../api'
+import type { FilmDetails, FilmSearchItem } from '../api'
+import { useFilmDetails } from '../hooks/useFilmDetails'
 
 const STATUS_OPTIONS: { value: FilmStatus; label: string }[] = [
   { value: 'planned', label: 'Хочу посмотреть' },
@@ -15,6 +16,53 @@ const STATUS_OPTIONS: { value: FilmStatus; label: string }[] = [
   { value: 'dropped', label: 'Брошено' },
   { value: 'not_watched', label: 'Не смотрел' },
 ]
+
+function plural(count: number, one: string, few: string, many: string) {
+  const mod10 = count % 10
+  const mod100 = count % 100
+  if (mod10 === 1 && mod100 !== 11) return one
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few
+  return many
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(`${value.slice(0, 10)}T00:00:00`))
+}
+
+function formatNumber(value: number) {
+  return new Intl.NumberFormat('ru-RU').format(value)
+}
+
+function yearRange(film: FilmSearchItem) {
+  if (!film.year) return 'Год неизвестен'
+  if (film.year_end && film.year_end !== film.year) {
+    return `${film.year}–${film.year_end}`
+  }
+  return String(film.year)
+}
+
+function seriesSummary(
+  film: FilmSearchItem,
+  details: FilmDetails | undefined,
+) {
+  const parts = ['Сериал']
+  const seasons = details?.seasons_count
+  if (seasons) {
+    parts.push(`${seasons} ${plural(seasons, 'сезон', 'сезона', 'сезонов')}`)
+  }
+  const episodes = film.episodes ?? details?.episodes
+  if (episodes) {
+    parts.push(`${episodes} ${plural(episodes, 'серия', 'серии', 'серий')}`)
+  }
+  if (film.episode_runtime) {
+    parts.push(`${film.episode_runtime} мин/серия`)
+  }
+  return parts.join(' · ')
+}
 
 type FilmDetailsDialogProps = {
   film: FilmSearchItem
@@ -31,8 +79,10 @@ export function FilmDetailsDialog({
   const [feedback, setFeedback] = useState('')
   const [feedbackIsError, setFeedbackIsError] = useState(false)
   const [imageFailed, setImageFailed] = useState(false)
+  const detailsQuery = useFilmDetails(film.kinopoisk_id)
   const addToWatchlist = useAddToWatchlist()
   const addToLibrary = useAddToLibrary()
+  const details = detailsQuery.data
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -75,11 +125,45 @@ export function FilmDetailsDialog({
     }
   }
 
-  const rating =
+  const ratingKp =
     typeof film.rating_kp === 'number' ? film.rating_kp.toFixed(1) : null
-  const imdb =
+  const ratingImdb =
     typeof film.rating_imdb === 'number' ? film.rating_imdb.toFixed(1) : null
   const busy = addToWatchlist.isPending || addToLibrary.isPending
+  const meta: string[] = [yearRange(film)]
+  if (film.is_series) {
+    meta.push(seriesSummary(film, details))
+  } else if (film.runtime) {
+    meta.push(`${film.runtime} мин`)
+  }
+  if (film.age_rating) meta.push(`${film.age_rating}+`)
+
+  const facts: { label: string; value: string }[] = []
+  if (details?.premiere_world) {
+    facts.push({ label: 'Премьера в мире', value: formatDate(details.premiere_world) })
+  }
+  if (details?.premiere_russia) {
+    facts.push({
+      label: 'Премьера в России',
+      value: formatDate(details.premiere_russia),
+    })
+  }
+  if (details?.budget) facts.push({ label: 'Бюджет', value: details.budget })
+  if (details?.fees_world) {
+    facts.push({ label: 'Сборы в мире', value: details.fees_world })
+  }
+  if (film.countries.length > 0) {
+    facts.push({ label: 'Страны', value: film.countries.join(', ') })
+  }
+  if (details?.rating_mpaa) {
+    facts.push({ label: 'Рейтинг MPAA', value: details.rating_mpaa })
+  }
+  if (details?.top250) {
+    facts.push({ label: 'Топ-250 Кинопоиска', value: `#${details.top250}` })
+  }
+  if (details?.awards_count) {
+    facts.push({ label: 'Наград', value: String(details.awards_count) })
+  }
 
   return (
     <div
@@ -120,18 +204,45 @@ export function FilmDetailsDialog({
           </div>
 
           <div className="film-dialog-body">
-            <p className="search-kicker">О ФИЛЬМЕ</p>
+            <div className="film-dialog-kicker">
+              <p className="search-kicker">
+                {film.is_series ? 'СЕРИАЛ' : 'О ФИЛЬМЕ'}
+              </p>
+              {film.is_series && (
+                <span className="series-chip">
+                  {details?.seasons_count
+                    ? `${details.seasons_count} ${plural(details.seasons_count, 'сезон', 'сезона', 'сезонов')}`
+                    : 'сериал'}
+                </span>
+              )}
+            </div>
             <h2 id="film-dialog-title">{film.title}</h2>
             {film.original_title && (
               <p className="film-dialog-original">{film.original_title}</p>
             )}
+            {film.slogan && (
+              <p className="film-dialog-slogan">«{film.slogan}»</p>
+            )}
 
-            <p className="film-dialog-meta">
-              {film.year ?? 'год неизвестен'}
-              {film.runtime ? ` · ${film.runtime} мин` : ''}
-              {rating ? ` · КП ${rating}` : ''}
-              {imdb ? ` · IMDb ${imdb}` : ''}
-            </p>
+            <p className="film-dialog-meta">{meta.join(' · ')}</p>
+
+            <div className="film-dialog-ratings">
+              {ratingKp && (
+                <span className="rating-pill">
+                  КП <strong>{ratingKp}</strong>
+                </span>
+              )}
+              {ratingImdb && (
+                <span className="rating-pill">
+                  IMDb <strong>{ratingImdb}</strong>
+                </span>
+              )}
+              {film.votes_kp ? (
+                <span className="rating-votes">
+                  {formatNumber(film.votes_kp)} оценок
+                </span>
+              ) : null}
+            </div>
 
             {film.genres.length > 0 && (
               <div className="genre-list film-dialog-genres">
@@ -144,6 +255,51 @@ export function FilmDetailsDialog({
             <p className="film-dialog-description">
               {film.description ?? 'Описание для этого фильма пока недоступно.'}
             </p>
+
+            {detailsQuery.isLoading && (
+              <p className="film-dialog-loading">
+                <span className="loading-mark" /> Уточняем данные о фильме…
+              </p>
+            )}
+            {detailsQuery.isError && (
+              <p className="film-dialog-note">
+                Подробные сведения сейчас недоступны — показано основное.
+              </p>
+            )}
+
+            {facts.length > 0 && (
+              <dl className="film-dialog-facts">
+                {facts.map((fact) => (
+                  <div key={fact.label}>
+                    <dt>{fact.label}</dt>
+                    <dd>{fact.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+
+            {details && details.directors.length > 0 && (
+              <p className="film-dialog-people">
+                <span>Режиссёр</span>
+                {details.directors.join(', ')}
+              </p>
+            )}
+            {details && details.actors.length > 0 && (
+              <p className="film-dialog-people">
+                <span>В ролях</span>
+                {details.actors.join(', ')}
+              </p>
+            )}
+            {film.imdb_id && (
+              <a
+                className="film-dialog-imdb"
+                href={`https://www.imdb.com/title/${film.imdb_id}/`}
+                rel="noreferrer"
+                target="_blank"
+              >
+                Страница на IMDb ↗
+              </a>
+            )}
 
             <div className="film-dialog-actions">
               <button
