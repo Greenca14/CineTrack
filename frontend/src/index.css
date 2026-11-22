@@ -162,7 +162,14 @@ a {
 }
 
 .home-title {
-  margin-bottom: 18px !important;
+  margin-bottom: 10px !important;
+}
+
+.home-greeting {
+  margin: 0 0 18px;
+  color: var(--accent);
+  font-size: 11px;
+  letter-spacing: 0.3px;
 }
 
 .home-tabs {

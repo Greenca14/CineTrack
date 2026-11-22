@@ -76,9 +76,12 @@ export function HomePage() {
       <section className="home-content">
         <p className="app-kicker">ВАШЕ КИНОПРОСТРАНСТВО</p>
         <h1 className="home-title">
-          {username ? `Добро пожаловать, ${username}.` : 'Истории,'}
+          Истории,
           <br />которые <span>остаются.</span>
         </h1>
+        {username && (
+          <p className="home-greeting">С возвращением, @{username}</p>
+        )}
         <nav className="home-tabs" aria-label="Разделы CineTrack">
           <button
             aria-current={activeSection === 'search' ? 'page' : undefined}
