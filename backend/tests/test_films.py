@@ -231,6 +231,45 @@ def test_film_details_falls_back_to_stored_film(monkeypatch, client):
     assert body["is_series"] is False
 
 
+def test_film_details_ignores_total_series_length_as_episode_count(
+    monkeypatch, client
+):
+    """`totalSeriesLength` is total minutes, not an episode count."""
+    test_client, _ = client
+
+    async def fake_provider_json(path, params):
+        if path == "/season":
+            return {
+                "docs": [
+                    {"episodesCount": count}
+                    for count in (21, 13, 13, 13, 13, 13)
+                ],
+                "total": 6,
+            }
+        return {
+            "id": 79848,
+            "name": "Сопрано",
+            "alternativeName": "The Sopranos",
+            "year": 1999,
+            "type": "tv-series",
+            "isSeries": True,
+            "seriesLength": 55,
+            "totalSeriesLength": 5160,
+            "releaseYears": [{"start": 1999, "end": 2007}],
+            "rating": {"kp": 9.1},
+        }
+
+    monkeypatch.setattr(
+        poiskkino_service, "_provider_get_json", fake_provider_json
+    )
+    body = test_client.get("/films/79848").json()
+
+    assert body["is_series"] is True
+    assert body["seasons_count"] == 6
+    assert body["episodes"] == 86
+    assert body["episode_runtime"] == 55
+
+
 def test_catalog_cors_allows_vite_fallback_port(client):
     test_client, _ = client
 

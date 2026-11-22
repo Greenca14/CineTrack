@@ -215,9 +215,9 @@ def _map_movie(movie: dict[str, Any]) -> FilmSearchItem:
 
     runtime = movie.get("movieLength") or None
     is_series = bool(movie.get("isSeries")) or movie.get("type") == "tv-series"
-    episodes = movie.get("totalSeriesLength")
-    if not isinstance(episodes, int) or episodes <= 0:
-        episodes = None
+    # NOTE: the provider's ``totalSeriesLength`` is the total runtime in
+    # minutes (e.g. 5160 for The Sopranos = 86 episodes x 60 min), not an
+    # episode count. Only the /season endpoint reports ``episodesCount``.
     episode_runtime = movie.get("seriesLength")
     if not isinstance(episode_runtime, int) or episode_runtime <= 0:
         episode_runtime = None
@@ -242,7 +242,7 @@ def _map_movie(movie: dict[str, Any]) -> FilmSearchItem:
         rating_kp=_nested_value(rating, "kp") or movie.get("rating_kp"),
         rating_imdb=_nested_value(rating, "imdb") or movie.get("rating_imdb"),
         is_series=is_series,
-        episodes=episodes,
+        episodes=None,
         episode_runtime=episode_runtime,
         countries=_country_names(movie),
         age_rating=movie.get("ageRating") if isinstance(movie.get("ageRating"), int) else None,
@@ -587,10 +587,7 @@ async def fetch_film_details(redis: Redis, kinopoisk_id: int) -> FilmDetails:
     if details.is_series:
         seasons_count, episodes = await _fetch_season_stats(kinopoisk_id)
         details = details.model_copy(
-            update={
-                "seasons_count": seasons_count,
-                "episodes": details.episodes or episodes,
-            }
+            update={"seasons_count": seasons_count, "episodes": episodes}
         )
 
     await _cache_write(redis, key, details.model_dump_json())
