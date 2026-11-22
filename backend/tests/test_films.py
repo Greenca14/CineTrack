@@ -2,6 +2,7 @@ import asyncio
 
 import pytest
 from fastapi.testclient import TestClient
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core.dependencies import get_redis
@@ -88,3 +89,78 @@ def test_search_rejects_blank_query(client):
     test_client, _ = client
     response = test_client.get("/films/search", params={"q": "   "})
     assert response.status_code == 422
+
+
+def test_catalog_returns_eight_movies_and_caches(monkeypatch, client):
+    test_client, fake_redis = client
+    provider_calls = []
+
+    async def fake_provider_catalog(page):
+        provider_calls.append(page)
+        return {
+            "docs": [
+                {
+                    "id": movie_id,
+                    "name": f"Film {movie_id}",
+                    "rating": {"kp": 9.0 - movie_id / 10},
+                }
+                for movie_id in range(1, 9)
+            ],
+            "pages": 25,
+        }
+
+    monkeypatch.setattr(
+        poiskkino_service, "_fetch_provider_catalog", fake_provider_catalog
+    )
+    first = test_client.get("/films/catalog", params={"page": 1})
+    second = test_client.get("/films/catalog", params={"page": 1})
+
+    assert first.status_code == 200
+    assert len(first.json()["results"]) == 8
+    assert first.json()["total_pages"] == 25
+    assert first.json()["source"] == "poiskkino"
+    assert second.json()["source"] == "cache"
+    assert provider_calls == [1]
+    assert next(iter(fake_redis.expirations.values())) == 86400
+
+
+def test_catalog_cors_allows_vite_fallback_port(client):
+    test_client, _ = client
+
+    response = test_client.options(
+        "/films/catalog",
+        headers={
+            "Origin": "http://localhost:5174",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5174"
+
+
+def test_catalog_loads_when_redis_is_unavailable(monkeypatch, client):
+    test_client, _ = client
+
+    class UnavailableRedis:
+        async def get(self, key):
+            raise RedisError("Redis unavailable")
+
+        async def set(self, key, value, ex):
+            raise RedisError("Redis unavailable")
+
+    async def fake_provider_catalog(page):
+        return {
+            "docs": [{"id": 1, "name": "Film 1", "rating": {"kp": 9.0}}],
+            "pages": 1,
+        }
+
+    app.dependency_overrides[get_redis] = lambda: UnavailableRedis()
+    monkeypatch.setattr(
+        poiskkino_service, "_fetch_provider_catalog", fake_provider_catalog
+    )
+    response = test_client.get("/films/catalog")
+
+    assert response.status_code == 200
+    assert response.json()["source"] == "poiskkino"
+    assert response.json()["results"][0]["title"] == "Film 1"

@@ -7,7 +7,7 @@ their activity with other users.
 ## Features
 
 - Register, sign in, restore a session, and sign out.
-- Search films through the PoiskKino API.
+- Browse a paginated, 8-film popular catalog and search PoiskKino.
 - Add diary entries with a rating, review, watch date, and rewatch flag.
 - Edit, filter, paginate, import, and export diary entries.
 - Import and export diary data as CSV.
@@ -90,13 +90,16 @@ Configure `frontend\.env`:
 | `VITE_API_URL` | Backend base URL; defaults to `http://localhost:8000` |
 
 Do not commit real API keys, secret keys, passwords, or production environment
-files. The backend currently allows credentialed CORS requests from
-`http://localhost:5173` and `http://127.0.0.1:5173`.
+files. The backend allows credentialed CORS requests from the Vite development
+origins on ports `5173` and `5174`, using either `localhost` or `127.0.0.1`.
 
 ## Run locally
 
-Start Redis before running the backend. The backend also needs a valid
-PoiskKino API key for live film search.
+Start Redis before running the backend; its address must match `REDIS_URL`.
+Without Redis, film browsing and search can skip caching, but refresh-token
+session restoration is unavailable. Logout still clears the browser cookie.
+On Windows, Redis can run in WSL. The backend also needs a valid PoiskKino API
+key for live film browsing and search.
 
 ### Backend
 
@@ -154,7 +157,7 @@ Frontend end-to-end tests are not currently configured.
 |---|---|
 | Health | `GET /health` |
 | Authentication | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` |
-| Film search | `GET /films/search` |
+| Films | `GET /films/catalog?page={page}`; `GET /films/search?q={query}&page={page}` |
 | Diary | `GET` and `POST /entries`; `PATCH` and `DELETE /entries/{entry_id}` |
 | Diary import/export | `POST /entries/import`; `GET /entries/export` |
 | Library | `GET` and `POST /library`; `PATCH` and `DELETE /library/{user_film_id}` |

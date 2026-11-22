@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useDebounce } from '../../../shared/hooks/useDebounce'
 import { getApiErrorMessage } from '../../../shared/lib/apiError'
 import { FilmPoster } from './FilmPoster'
-import { useFilmSearch } from '../hooks/useFilmSearch'
+import { useFilmCatalog, useFilmSearch } from '../hooks/useFilmSearch'
 import type { FilmSearchItem } from '../api'
 
 type FilmSearchProps = {
@@ -15,6 +15,9 @@ export function FilmSearch({ onAddToDiary, onAddToWatchlist }: FilmSearchProps) 
   const [page, setPage] = useState(1)
   const query = useDebounce(input.trim(), 350)
   const search = useFilmSearch(query, page)
+  const hasQuery = input.trim().length > 0
+  const catalog = useFilmCatalog(page, !hasQuery)
+  const results = hasQuery ? search : catalog
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -26,8 +29,7 @@ export function FilmSearch({ onAddToDiary, onAddToWatchlist }: FilmSearchProps) 
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const hasQuery = input.trim().length > 0
-  const isDebouncing = input.trim() !== query
+  const isDebouncing = hasQuery && input.trim() !== query
 
   return (
     <section className="film-search" aria-labelledby="film-search-title">
@@ -36,7 +38,7 @@ export function FilmSearch({ onAddToDiary, onAddToWatchlist }: FilmSearchProps) 
           <p className="search-kicker">КАТАЛОГ ФИЛЬМОВ</p>
           <h2 id="film-search-title">Что будем смотреть?</h2>
           <p className="search-description">
-            Найдите фильм и узнайте о нём немного больше.
+            Популярные фильмы из каталога PoiskKino или поиск по названию.
           </p>
         </div>
       </div>
@@ -83,50 +85,44 @@ export function FilmSearch({ onAddToDiary, onAddToWatchlist }: FilmSearchProps) 
         </button>
       </form>
 
-      <div className="search-results" aria-live="polite" aria-busy={search.isFetching || isDebouncing}>
-        {!hasQuery && (
-          <div className="search-placeholder">
-            <span className="placeholder-mark" aria-hidden="true">C</span>
-            <p>Введите название, чтобы найти фильм</p>
-            <span>Ищем в каталоге PoiskKino</span>
-          </div>
-        )}
-
-        {(isDebouncing || search.isLoading) && hasQuery && (
+      <div className="search-results" aria-live="polite" aria-busy={results.isFetching || isDebouncing}>
+        {(isDebouncing || results.isLoading) && (
           <div className="search-status">
             <span className="loading-mark" />
-            <span>Ищем «{input.trim()}»…</span>
+            <span>{hasQuery ? `Ищем «${input.trim()}»…` : 'Загружаем каталог…'}</span>
           </div>
         )}
 
-        {search.isError && !isDebouncing && (
+        {results.isError && !isDebouncing && (
           <div className="search-message search-error" role="alert">
-            <p>{getApiErrorMessage(search.error, 'Не удалось выполнить поиск фильмов.')}</p>
-            <button className="text-button" onClick={() => void search.refetch()} type="button">
-              Повторить поиск
+            <p>{getApiErrorMessage(results.error, 'Не удалось загрузить фильмы.')}</p>
+            <button className="text-button" onClick={() => void results.refetch()} type="button">
+              Повторить
             </button>
           </div>
         )}
 
-        {search.isSuccess && !isDebouncing && (
+        {results.isSuccess && !isDebouncing && (
           <>
             <div className="results-toolbar">
               <p>
-                Результаты для <strong>«{query}»</strong>
+                {hasQuery
+                  ? <>Результаты для <strong>«{query}»</strong></>
+                  : <strong>Популярные фильмы</strong>}
               </p>
               <span className="source-badge">
-                {search.data.source === 'cache' ? 'ИЗ КЭША' : 'POISKKINO'}
+                {results.data.source === 'cache' ? 'ИЗ КЭША' : 'POISKKINO'}
               </span>
             </div>
 
-            {search.data.results.length === 0 ? (
+            {results.data.results.length === 0 ? (
               <div className="search-message">
-                <p>Ничего не найдено</p>
-                <span>Попробуйте изменить название фильма.</span>
+                <p>{hasQuery ? 'Ничего не найдено' : 'Каталог пуст'}</p>
+                {hasQuery && <span>Попробуйте изменить название фильма.</span>}
               </div>
             ) : (
               <div className="film-grid">
-                {search.data.results.map((film) => (
+                {results.data.results.map((film) => (
                   <FilmPoster
                     film={film}
                     key={film.kinopoisk_id}
@@ -137,20 +133,20 @@ export function FilmSearch({ onAddToDiary, onAddToWatchlist }: FilmSearchProps) 
               </div>
             )}
 
-            {search.data.total_pages > 1 && (
+            {results.data.total_pages > 1 && (
               <nav className="pagination" aria-label="Страницы результатов поиска">
                 <button
                   className="page-button"
-                  disabled={page <= 1 || search.isFetching}
+                  disabled={page <= 1 || results.isFetching}
                   onClick={() => handlePageChange(page - 1)}
                   type="button"
                 >
                   Назад
                 </button>
-                <span>Страница {page} из {search.data.total_pages}</span>
+                <span>Страница {page} из {results.data.total_pages}</span>
                 <button
                   className="page-button"
-                  disabled={page >= search.data.total_pages || search.isFetching}
+                  disabled={page >= results.data.total_pages || results.isFetching}
                   onClick={() => handlePageChange(page + 1)}
                   type="button"
                 >

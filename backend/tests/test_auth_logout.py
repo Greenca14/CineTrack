@@ -3,6 +3,7 @@ from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core.dependencies import get_db, get_redis
@@ -92,3 +93,18 @@ def test_logout_revokes_refresh_token_and_clears_cookie(auth_client):
     assert "Max-Age=0" in logout.headers["set-cookie"]
     assert redis.values
     assert client.post("/auth/refresh").status_code == 401
+
+
+def test_logout_clears_cookie_when_redis_is_unavailable(auth_client, monkeypatch):
+    client, redis, user_id = auth_client
+    refresh_token = create_token(user_id, "refresh", timedelta(hours=1))
+    set_refresh_cookie(client, refresh_token)
+
+    async def fail_to_revoke(*args, **kwargs):
+        raise RedisError("Redis unavailable")
+
+    monkeypatch.setattr(redis, "set", fail_to_revoke)
+    logout = client.post("/auth/logout")
+
+    assert logout.status_code == 204
+    assert "Max-Age=0" in logout.headers["set-cookie"]

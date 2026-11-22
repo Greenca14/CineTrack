@@ -48,6 +48,23 @@ def client(tmp_path):
     app.dependency_overrides.clear()
     asyncio.run(engine.dispose())
 
+
+def test_cors_preflight_for_vite_fallback_port(client):
+    test_client, _ = client
+
+    response = test_client.options(
+        "/auth/register",
+        headers={
+            "Origin": "http://localhost:5174",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5174"
+
+
 def test_auth_01(client):
     test_client, _ = client
 

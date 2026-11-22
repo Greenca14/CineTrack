@@ -25,3 +25,10 @@ export async function searchFilms(query: string, page: number) {
   })
   return data
 }
+
+export async function getFilmCatalog(page: number) {
+  const { data } = await http.get<FilmSearchResponse>('/films/catalog', {
+    params: { page },
+  })
+  return data
+}

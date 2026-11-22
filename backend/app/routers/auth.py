@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import time
 from datetime import timedelta
 from typing import Annotated
@@ -26,6 +27,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 RedisClient = Annotated[Redis, Depends(get_redis)]
 REFRESH_COOKIE_NAME = "refresh_token"
+logger = logging.getLogger(__name__)
 
 
 def _refresh_cookie_options() -> dict:
@@ -207,10 +209,10 @@ async def logout(
             try:
                 await _revoke_refresh_token(redis, token, payload)
             except RedisError as exc:
-                raise HTTPException(
-                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail="Token service is temporarily unavailable",
-                ) from exc
+                logger.warning(
+                    "Refresh token revocation failed during logout: %s",
+                    type(exc).__name__,
+                )
 
     _clear_refresh_cookie(response)
     response.status_code = status.HTTP_204_NO_CONTENT

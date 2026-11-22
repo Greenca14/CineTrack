@@ -96,7 +96,7 @@ export function HomePage() {
             onClick={() => setActiveSection('search')}
             type="button"
           >
-            Найти фильм
+            Каталог фильмов
           </button>
           <button
             aria-current={activeSection === 'diary' ? 'page' : undefined}

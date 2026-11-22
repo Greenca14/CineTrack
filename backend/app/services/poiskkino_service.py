@@ -13,6 +13,7 @@ from app.schemas.film import FilmSearchItem
 logger = logging.getLogger(__name__)
 SEARCH_CACHE_TTL_SECONDS = 24 * 60 * 60
 SEARCH_PAGE_SIZE = 10
+CATALOG_PAGE_SIZE = 8
 
 
 class PoiskKinoError(Exception):
@@ -78,6 +79,31 @@ async def _fetch_provider_search(query: str, page: int) -> dict[str, Any]:
     return payload
 
 
+async def _fetch_provider_catalog(page: int) -> dict[str, Any]:
+    url = f"{settings.POISKKINO_BASE_URL.rstrip('/')}/movie"
+    headers = {"X-API-KEY": settings.POISKKINO_API_KEY}
+    params = {
+        "page": page,
+        "limit": CATALOG_PAGE_SIZE,
+        "sortField": "rating.kp",
+        "sortType": -1,
+        "notNullFields": "rating.kp",
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.get(url, params=params, headers=headers)
+            response.raise_for_status()
+            payload = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.warning("PoiskKino catalog request failed: %s", type(exc).__name__)
+        raise PoiskKinoError("Movie catalog is temporarily unavailable") from exc
+
+    if not isinstance(payload, dict) or not isinstance(payload.get("docs"), list):
+        raise PoiskKinoError("PoiskKino returned an unexpected catalog response")
+    return payload
+
+
 async def search_films(
     redis: Redis, query: str, page: int
 ) -> tuple[list[FilmSearchItem], int, str]:
@@ -117,5 +143,52 @@ async def search_films(
         )
     except RedisError as exc:
         logger.warning("Redis search cache write failed: %s", type(exc).__name__)
+
+    return results, total_pages, "poiskkino"
+
+
+async def browse_films(
+    redis: Redis, page: int
+) -> tuple[list[FilmSearchItem], int, str]:
+    key = f"poiskkino:catalog:{page}"
+
+    try:
+        cached = await redis.get(key)
+    except RedisError as exc:
+        logger.warning("Redis catalog cache read failed: %s", type(exc).__name__)
+        cached = None
+
+    if cached:
+        try:
+            cache_payload = json.loads(cached)
+            results = [
+                FilmSearchItem.model_validate(item)
+                for item in cache_payload["results"]
+            ]
+            return results, cache_payload["total_pages"], "cache"
+        except (KeyError, TypeError, ValueError):
+            logger.warning("Ignoring malformed PoiskKino catalog cache entry")
+
+    payload = await _fetch_provider_catalog(page)
+    results = [
+        _map_movie(movie) for movie in payload["docs"] if isinstance(movie, dict)
+    ]
+    total_pages = payload.get("pages", 1)
+    if not isinstance(total_pages, int) or total_pages < 1:
+        total_pages = 1
+
+    try:
+        await redis.set(
+            key,
+            json.dumps(
+                {
+                    "results": [item.model_dump() for item in results],
+                    "total_pages": total_pages,
+                }
+            ),
+            ex=SEARCH_CACHE_TTL_SECONDS,
+        )
+    except RedisError as exc:
+        logger.warning("Redis catalog cache write failed: %s", type(exc).__name__)
 
     return results, total_pages, "poiskkino"
