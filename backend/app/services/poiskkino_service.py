@@ -211,8 +211,7 @@ def _normalize_total_pages(payload: dict[str, Any]) -> int:
             raw_pages = int(raw_pages)
         except (TypeError, ValueError):
             raw_pages = 1
-    if raw_pages < 1:
-        raw_pages = 1
+    raw_pages = max(raw_pages, 1)
     # The demo plan only serves pages 1..POISKKINO_MAX_PAGE, so never advertise
     # pages the frontend cannot open.
     return min(raw_pages, max(1, settings.POISKKINO_MAX_PAGE))

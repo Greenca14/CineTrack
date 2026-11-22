@@ -29,3 +29,6 @@ dev = [
 ]
 [tool.pytest.ini_options]
 pythonpath = ["."]
+# Collect only the test package, so leftover local directories (for example a
+# locked pytest temp dir) cannot break `pytest` for everyone.
+testpaths = ["tests"]

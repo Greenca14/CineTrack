@@ -24,4 +24,5 @@ dist/
 Thumbs.db
 
 *.log
-*.tmp
+*.tmp.coverage
+.coverage.*
