@@ -5,6 +5,7 @@ from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.security import OAuth2PasswordRequestForm
 from jose import JWTError
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
@@ -120,6 +121,36 @@ async def login(data: LoginRequest, response: Response, db: DbSession) -> TokenR
         ) from exc
 
     _set_refresh_cookie(response, str(user.id))
+    return TokenResponse(
+        access_token=create_token(
+            str(user.id),
+            "access",
+            timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+        )
+    )
+
+
+@router.post("/token", response_model=TokenResponse)
+async def swagger_login(
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    db: DbSession,
+) -> TokenResponse:
+    """OAuth2 password-flow login used by the Swagger UI "Authorize" dialog.
+
+    Swagger sends ``application/x-www-form-urlencoded`` with ``username`` and
+    ``password``; here ``username`` is the account e-mail.
+    """
+    try:
+        user = await authenticate_user(
+            db, form_data.username.strip().lower(), form_data.password
+        )
+    except InvalidCredentialsError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
     return TokenResponse(
         access_token=create_token(
             str(user.id),

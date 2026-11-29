@@ -106,6 +106,36 @@ falls back to a per-process cache and refresh/logout skip revocation with a
 warning (`ALLOW_DEGRADED_AUTH_STORE`). On Windows, Redis can run in WSL. The
 backend also needs a valid PoiskKino API key for live film browsing and search.
 
+### Docker Compose
+
+From the repository root, make sure `backend\.env` exists and has a valid
+`POISKKINO_API_KEY`, then start all services:
+
+```powershell
+docker compose up --build -d
+```
+
+The frontend is available at `http://localhost:5173`, the backend at
+`http://localhost:8000`, and Redis at `localhost:6379`. Compose runs database
+migrations before starting the backend. The backend uses the Compose Redis
+service and keeps its SQLite database in `backend\cinetrack.db`.
+
+If a Redis container from an earlier standalone run is already using port
+`6379`, stop it once before starting Compose:
+
+```powershell
+docker stop cinetrack-redis
+```
+
+Stop any other service already using port `8000` before starting Compose.
+
+View service logs or stop the Compose services with:
+
+```powershell
+docker compose logs -f
+docker compose down
+```
+
 ### Backend
 
 ```powershell
@@ -161,7 +191,7 @@ Frontend end-to-end tests are not currently configured.
 | Area | Endpoints |
 |---|---|
 | Health | `GET /health` |
-| Authentication | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`; `GET /auth/me` |
+| Authentication | `POST /auth/register`, `/auth/login`, `/auth/token` (OAuth2 form for Swagger), `/auth/refresh`, `/auth/logout`; `GET /auth/me` |
 | Films | `GET /films/catalog?page={page}`; `GET /films/search?q={query}&page={page}`; `GET /films/{kinopoisk_id}` |
 | Diary | `GET` and `POST /entries`; `PATCH` and `DELETE /entries/{entry_id}` |
 | Diary import/export | `POST /entries/import`; `GET /entries/export` |

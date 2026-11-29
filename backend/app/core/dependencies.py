@@ -15,7 +15,7 @@ from app.db.models.user import User
 from app.db.session import get_db
 from app.repositories.user_repo import get_user_by_id
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
 
 
 @lru_cache
