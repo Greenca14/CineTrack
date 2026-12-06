@@ -21,6 +21,11 @@ jobs:
       - name: Lint
         run: uv run ruff check .
       - name: Tests
+        env:
+          SECRET_KEY: ci-test-secret-key
+          DATABASE_URL: sqlite+aiosqlite:///./ci-test.db
+          REDIS_URL: redis://localhost:6379/0
+          POISKKINO_API_KEY: ci-test-api-key
         run: uv run pytest -q
 
   frontend:
