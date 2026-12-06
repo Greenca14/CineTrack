@@ -28,6 +28,7 @@ services:
       - ./backend/.env
     environment:
       REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: sqlite+aiosqlite:////data/cinetrack.db
     volumes:
       - backend_data:/data
     depends_on:
