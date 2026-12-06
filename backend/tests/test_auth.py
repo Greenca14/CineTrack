@@ -10,7 +10,6 @@ from app.db.session import get_db
 from app.main import app
 
 
-
 class FakeRedis:
     def __init__(self):
         self.values = {}
@@ -47,6 +46,23 @@ def client(tmp_path):
         yield test_client, fake_redis
     app.dependency_overrides.clear()
     asyncio.run(engine.dispose())
+
+
+def test_cors_preflight_for_vite_fallback_port(client):
+    test_client, _ = client
+
+    response = test_client.options(
+        "/auth/register",
+        headers={
+            "Origin": "http://localhost:5174",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5174"
+
 
 def test_auth_01(client):
     test_client, _ = client
@@ -150,3 +166,37 @@ def test_auth_04(client):
 
     refresh_session = test_client.post("/auth/refresh")
     assert refresh_session.status_code == 401
+
+
+def test_swagger_token_endpoint_accepts_form_data(client):
+    """The Swagger "Authorize" dialog posts form data to /auth/token."""
+    test_client, _ = client
+    test_client.post(
+        "/auth/register",
+        json={
+            "email": "swagger@example.com",
+            "username": "swaggeruser",
+            "password": "password123",
+        },
+    )
+
+    response = test_client.post(
+        "/auth/token",
+        data={"username": "swagger@example.com", "password": "password123"},
+    )
+
+    assert response.status_code == 200
+    token = response.json()["access_token"]
+    assert token
+    assert (
+        test_client.get(
+            "/entries", headers={"Authorization": f"Bearer {token}"}
+        ).status_code
+        == 200
+    )
+
+    wrong = test_client.post(
+        "/auth/token",
+        data={"username": "swagger@example.com", "password": "wrong-password"},
+    )
+    assert wrong.status_code == 401

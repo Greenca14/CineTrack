@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { getApiErrorMessage } from '../../../shared/lib/apiError'
+import { todayAsLocalDate } from '../../../shared/lib/date'
+import { useOpenFilm } from '../../films/context/FilmDialogContext'
 import {
   useLibrary,
   useRemoveLibraryItem,
   useUpdateLibraryItem,
   useWatchlist,
 } from '../hooks/useUserFilms'
-import type { FilmStatus, UserFilm } from '../api'
+import type { FilmStatus, LibrarySort, UserFilm } from '../api'
 
 type UserFilmCollectionProps = {
   type: 'library' | 'watchlist'
@@ -48,21 +50,30 @@ function UserFilmCard({
   onRemove: (item: UserFilm) => void
 }) {
   const [imageFailed, setImageFailed] = useState(false)
+  const openFilm = useOpenFilm()
   const showPoster = Boolean(item.film.poster_url && !imageFailed)
 
   return (
     <article className="collection-card">
       <div className="collection-poster">
-        {showPoster ? (
-          <img
-            alt={`Постер фильма «${item.film.title}»`}
-            loading="lazy"
-            onError={() => setImageFailed(true)}
-            src={item.film.poster_url ?? undefined}
-          />
-        ) : (
-          <span aria-label="Постер отсутствует">C</span>
-        )}
+        <button
+          aria-label={`Подробнее о фильме «${item.film.title}»`}
+          className="poster-open"
+          onClick={() => openFilm(item.film)}
+          type="button"
+        >
+          {showPoster ? (
+            <img
+              alt={`Постер фильма «${item.film.title}»`}
+              loading="lazy"
+              onError={() => setImageFailed(true)}
+              src={item.film.poster_url ?? undefined}
+            />
+          ) : (
+            <span aria-label="Постер отсутствует">C</span>
+          )}
+        </button>
+        {item.film.is_series && <span className="series-badge">СЕРИАЛ</span>}
         {item.film.rating_kp != null && (
           <span className="collection-rating">
             ★ {item.film.rating_kp.toFixed(1)}
@@ -70,8 +81,19 @@ function UserFilmCard({
         )}
       </div>
       <div className="collection-info">
-        <h3 title={item.film.title}>{item.film.title}</h3>
-        <p className="film-year">{item.film.year ?? 'Год неизвестен'}</p>
+        <h3 title={item.film.title}>
+          <button
+            className="film-title-button"
+            onClick={() => openFilm(item.film)}
+            type="button"
+          >
+            {item.film.title}
+          </button>
+        </h3>
+        <p className="film-year">
+          {item.film.year ?? 'Год неизвестен'}
+          {item.film.is_series ? ' · сериал' : ''}
+        </p>
         {item.film.genres.length > 0 && (
           <div className="genre-list">
             {item.film.genres.slice(0, 2).map((genre) => (
@@ -127,10 +149,22 @@ function UserFilmCard({
 
 export function UserFilmCollection({ type }: UserFilmCollectionProps) {
   const [page, setPage] = useState(0)
+  const [statusFilter, setStatusFilter] = useState<FilmStatus | 'all'>('all')
+  const [sortBy, setSortBy] = useState<LibrarySort>('recent')
   const [feedback, setFeedback] = useState('')
-  const filters = { limit: pageSize, offset: page * pageSize }
-  const libraryQuery = useLibrary(filters)
-  const watchlistQuery = useWatchlist(filters)
+  const [watchedItem, setWatchedItem] = useState<UserFilm | null>(null)
+  const [watchedAt, setWatchedAt] = useState(todayAsLocalDate())
+  const [watchedError, setWatchedError] = useState('')
+  const libraryQuery = useLibrary({
+    limit: pageSize,
+    offset: page * pageSize,
+    status: statusFilter === 'all' ? undefined : statusFilter,
+    sort_by: sortBy,
+  })
+  const watchlistQuery = useWatchlist({
+    limit: pageSize,
+    offset: page * pageSize,
+  })
   const query = type === 'library' ? libraryQuery : watchlistQuery
   const updateMutation = useUpdateLibraryItem()
   const removeMutation = useRemoveLibraryItem()
@@ -159,6 +193,34 @@ export function UserFilmCollection({ type }: UserFilmCollectionProps) {
     }
   }
 
+  function changeStatus(item: UserFilm, status: FilmStatus) {
+    if (status === 'watched') {
+      setWatchedItem(item)
+      setWatchedAt(todayAsLocalDate())
+      setWatchedError('')
+      setFeedback('')
+      return
+    }
+    void updateItem(item, { status })
+  }
+
+  async function saveWatchedDate() {
+    if (!watchedItem) return
+    setWatchedError('')
+    try {
+      await updateMutation.mutateAsync({
+        userFilmId: watchedItem.id,
+        payload: { status: 'watched', watched_at: watchedAt },
+      })
+      setWatchedItem(null)
+      setFeedback('Просмотр добавлен в дневник.')
+    } catch (error) {
+      setWatchedError(
+        getApiErrorMessage(error, 'Не удалось добавить просмотр в дневник.'),
+      )
+    }
+  }
+
   return (
     <section className="collection-section" aria-labelledby="collection-title">
       <div className="collection-heading">
@@ -175,6 +237,45 @@ export function UserFilmCollection({ type }: UserFilmCollectionProps) {
         </div>
         {query.data && <span className="diary-total">{query.data.total} фильмов</span>}
       </div>
+
+      {type === 'library' && (
+        <div className="library-toolbar" aria-label="Фильтры библиотеки">
+          <label className="library-control">
+            <span>Статус</span>
+            <select
+              onChange={(event) => {
+                const value = event.target.value
+                if (value === 'all') setStatusFilter('all')
+                else if (isFilmStatus(value)) setStatusFilter(value)
+                setPage(0)
+              }}
+              value={statusFilter}
+            >
+              <option value="all">Все статусы</option>
+              {statuses.map(({ value, label }) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="library-control">
+            <span>Сортировка</span>
+            <select
+              onChange={(event) => {
+                const value = event.target.value
+                if (value === 'recent' || value === 'title' || value === 'status') {
+                  setSortBy(value)
+                  setPage(0)
+                }
+              }}
+              value={sortBy}
+            >
+              <option value="recent">Недавно обновлённые</option>
+              <option value="title">По названию</option>
+              <option value="status">По статусу</option>
+            </select>
+          </label>
+        </div>
+      )}
 
       {feedback && (
         <p className={feedback.startsWith('Фильм удалён') ? 'diary-feedback' : 'form-error'} role="status">
@@ -201,7 +302,13 @@ export function UserFilmCollection({ type }: UserFilmCollectionProps) {
       {query.isSuccess && query.data.results.length === 0 && (
         <div className="diary-state">
           <span className="placeholder-mark" aria-hidden="true">C</span>
-          <p>{type === 'library' ? 'Библиотека пока пуста' : 'Список ожидания пуст'}</p>
+          <p>
+            {type === 'watchlist'
+              ? 'Список ожидания пуст'
+              : statusFilter === 'all'
+                ? 'Библиотека пока пуста'
+                : 'Фильмов с таким статусом нет'}
+          </p>
           <span>Найдите фильм и добавьте его в свою коллекцию.</span>
         </div>
       )}
@@ -219,9 +326,7 @@ export function UserFilmCollection({ type }: UserFilmCollectionProps) {
                   void updateItem(film, { is_favorite: !film.is_favorite })
                 }
                 onRemove={(film) => void removeItem(film)}
-                onStatusChange={(film, status) =>
-                  void updateItem(film, { status })
-                }
+                onStatusChange={changeStatus}
                 type={type}
               />
             ))}
@@ -251,6 +356,74 @@ export function UserFilmCollection({ type }: UserFilmCollectionProps) {
             </button>
           </nav>
         </>
+      )}
+      {watchedItem && (
+        <div
+          className="dialog-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !updateMutation.isPending) {
+              setWatchedItem(null)
+            }
+          }}
+        >
+          <section
+            aria-labelledby="watched-date-title"
+            aria-modal="true"
+            className="entry-dialog"
+            role="dialog"
+          >
+            <button
+              aria-label="Закрыть"
+              className="dialog-close"
+              disabled={updateMutation.isPending}
+              onClick={() => setWatchedItem(null)}
+              type="button"
+            >
+              ×
+            </button>
+            <p className="search-kicker">НОВАЯ ЗАПИСЬ</p>
+            <h2 id="watched-date-title">Добавить просмотр</h2>
+            <p className="dialog-film-title">{watchedItem.film.title}</p>
+            <form
+              className="entry-form"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void saveWatchedDate()
+              }}
+            >
+              <label className="entry-field">
+                <span>Дата просмотра</span>
+                <input
+                  max={todayAsLocalDate()}
+                  onChange={(event) => setWatchedAt(event.target.value)}
+                  required
+                  type="date"
+                  value={watchedAt}
+                />
+              </label>
+              {watchedError && (
+                <p className="form-error" role="alert">{watchedError}</p>
+              )}
+              <div className="dialog-actions">
+                <button
+                  className="secondary-button"
+                  disabled={updateMutation.isPending}
+                  onClick={() => setWatchedItem(null)}
+                  type="button"
+                >
+                  Отмена
+                </button>
+                <button
+                  className="search-button"
+                  disabled={updateMutation.isPending}
+                  type="submit"
+                >
+                  {updateMutation.isPending ? 'Сохраняем…' : 'Сохранить'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
       )}
     </section>
   )

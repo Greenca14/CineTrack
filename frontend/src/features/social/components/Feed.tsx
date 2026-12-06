@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { getApiErrorMessage } from '../../../shared/lib/apiError'
+import { useOpenFilm } from '../../films/context/FilmDialogContext'
 import { useFeed } from '../hooks/useSocial'
 
 type FeedProps = {
@@ -18,6 +19,7 @@ function formatDate(value: string) {
 
 export function Feed({ onOpenProfile }: FeedProps) {
   const [page, setPage] = useState(0)
+  const openFilm = useOpenFilm()
   const feed = useFeed(PAGE_SIZE, page * PAGE_SIZE)
 
   return (
@@ -79,20 +81,36 @@ export function Feed({ onOpenProfile }: FeedProps) {
                   </p>
                   <div className="feed-film">
                     <div className="feed-poster">
-                      {entry.film.poster_url ? (
-                        <img
-                          alt=""
-                          loading="lazy"
-                          src={entry.film.poster_url}
-                        />
-                      ) : (
-                        <span aria-hidden="true">C</span>
-                      )}
+                      <button
+                        aria-label={`Подробнее о фильме «${entry.film.title}»`}
+                        className="poster-open"
+                        onClick={() => openFilm(entry.film)}
+                        type="button"
+                      >
+                        {entry.film.poster_url ? (
+                          <img
+                            alt=""
+                            loading="lazy"
+                            src={entry.film.poster_url}
+                          />
+                        ) : (
+                          <span aria-hidden="true">C</span>
+                        )}
+                      </button>
                     </div>
                     <div className="feed-film-info">
-                      <h3>{entry.film.title}</h3>
+                      <h3>
+                        <button
+                          className="film-title-button"
+                          onClick={() => openFilm(entry.film)}
+                          type="button"
+                        >
+                          {entry.film.title}
+                        </button>
+                      </h3>
                       <p>
                         {entry.film.year ?? 'Год неизвестен'}
+                        {entry.film.is_series && <span className="series-chip">СЕРИАЛ</span>}
                         {entry.is_rewatch && <span className="rewatch-badge">ПЕРЕСМОТР</span>}
                       </p>
                       {entry.rating != null && (

@@ -1,26 +1,39 @@
 import { useState } from 'react'
 import type { FilmSearchItem } from '../api'
+import { useOpenFilm } from '../context/FilmDialogContext'
 
-type FilmPosterProps = {
-  film: FilmSearchItem
-  onAddToDiary: (film: FilmSearchItem) => void
-  onAddToWatchlist: (film: FilmSearchItem) => Promise<void>
+function plural(count: number, one: string, few: string, many: string) {
+  const mod10 = count % 10
+  const mod100 = count % 100
+  if (mod10 === 1 && mod100 !== 11) return one
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few
+  return many
 }
 
-export function FilmPoster({
-  film,
-  onAddToDiary,
-  onAddToWatchlist,
-}: FilmPosterProps) {
+export function FilmPoster({ film }: { film: FilmSearchItem }) {
+  const openFilm = useOpenFilm()
   const [imageFailed, setImageFailed] = useState(false)
-  const [isAddingToWatchlist, setIsAddingToWatchlist] = useState(false)
-  const [watchlistMessage, setWatchlistMessage] = useState('')
   const hasPoster = Boolean(film.poster_url && !imageFailed)
   const rating =
     typeof film.rating_kp === 'number' ? film.rating_kp.toFixed(1) : null
+  const episodes = film.episodes
+    ? `${film.episodes} ${plural(film.episodes, 'серия', 'серии', 'серий')}`
+    : null
 
   return (
-    <article className="film-card">
+    <article
+      aria-label={`Открыть карточку фильма «${film.title}»`}
+      className="film-card film-card-clickable"
+      onClick={() => openFilm(film)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          openFilm(film)
+        }
+      }}
+      role="button"
+      tabIndex={0}
+    >
       <div className="film-art">
         {hasPoster ? (
           <img
@@ -35,13 +48,23 @@ export function FilmPoster({
             <small>CINETRACK</small>
           </div>
         )}
+        {film.is_series && <span className="series-badge">СЕРИАЛ</span>}
         {rating && <span className="film-rating">★ {rating}</span>}
       </div>
       <div className="film-info">
         <h3 title={film.title}>{film.title}</h3>
         <p className="film-year">
           {film.year ?? 'Год неизвестен'}
-          {film.runtime ? ` · ${film.runtime} мин` : ''}
+          {film.year_end && film.year_end !== film.year ? `–${film.year_end}` : ''}
+          {film.is_series
+            ? episodes
+              ? ` · ${episodes}`
+              : film.episode_runtime
+                ? ` · ${film.episode_runtime} мин/серия`
+                : ''
+            : film.runtime
+              ? ` · ${film.runtime} мин`
+              : ''}
         </p>
         {film.genres.length > 0 && (
           <div className="genre-list">
@@ -53,42 +76,7 @@ export function FilmPoster({
         {film.description && (
           <p className="film-description">{film.description}</p>
         )}
-        <button
-          className="add-to-diary-button"
-          onClick={() => onAddToDiary(film)}
-          type="button"
-        >
-          + Добавить в дневник
-        </button>
-        <button
-          className="add-to-watchlist-button"
-          disabled={isAddingToWatchlist}
-          onClick={async () => {
-            setWatchlistMessage('')
-            setIsAddingToWatchlist(true)
-            try {
-              await onAddToWatchlist(film)
-              setWatchlistMessage('Добавлен в список')
-            } catch (error) {
-              setWatchlistMessage(
-                error instanceof Error ? error.message : 'Не удалось добавить фильм',
-              )
-            } finally {
-              setIsAddingToWatchlist(false)
-            }
-          }}
-          type="button"
-        >
-          {isAddingToWatchlist ? 'Добавляем…' : '+ В список ожидания'}
-        </button>
-        {watchlistMessage && (
-          <p
-            className={watchlistMessage.startsWith('Добавлен') ? 'film-action-feedback' : 'film-action-feedback error'}
-            role={watchlistMessage.startsWith('Добавлен') ? 'status' : 'alert'}
-          >
-            {watchlistMessage}
-          </p>
-        )}
+        <span className="film-open-hint">Подробнее и действия →</span>
       </div>
     </article>
   )

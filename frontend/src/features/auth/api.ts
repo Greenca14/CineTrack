@@ -30,6 +30,11 @@ export async function register(payload: RegisterPayload) {
   return data
 }
 
+export async function me() {
+  const { data } = await http.get<PublicUser>('/auth/me')
+  return data
+}
+
 export async function refresh() {
   refreshRequest ??= http
     .post<AuthToken>('/auth/refresh')

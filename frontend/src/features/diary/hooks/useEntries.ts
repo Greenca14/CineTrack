@@ -25,7 +25,13 @@ export function useCreateEntry() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: EntryPayload) => createEntry(payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['entries'] }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['entries'] }),
+        queryClient.invalidateQueries({ queryKey: ['library'] }),
+        queryClient.invalidateQueries({ queryKey: ['watchlist'] }),
+      ])
+    },
   })
 }
 
@@ -47,6 +53,12 @@ export function useDeleteEntry() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (entryId: string) => deleteEntry(entryId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['entries'] }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['entries'] }),
+        queryClient.invalidateQueries({ queryKey: ['library'] }),
+        queryClient.invalidateQueries({ queryKey: ['watchlist'] }),
+      ])
+    },
   })
 }

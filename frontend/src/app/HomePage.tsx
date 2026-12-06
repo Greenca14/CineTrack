@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Diary } from '../features/diary/components/Diary'
 import { EntryDialog } from '../features/diary/components/EntryDialog'
@@ -6,10 +6,11 @@ import {
   useCreateEntry,
 } from '../features/diary/hooks/useEntries'
 import { FilmSearch } from '../features/films/components/FilmSearch'
+import { FilmDetailsDialog } from '../features/films/components/FilmDetailsDialog'
+import { FilmDialogContext } from '../features/films/context/FilmDialogContext'
 import type { FilmSearchItem } from '../features/films/api'
 import type { EntryPayload } from '../features/diary/api'
 import { UserFilmCollection } from '../features/library/components/UserFilmCollection'
-import { useAddToWatchlist } from '../features/library/hooks/useUserFilms'
 import { Feed } from '../features/social/components/Feed'
 import { getApiErrorMessage } from '../shared/lib/apiError'
 import { useAuth } from '../features/auth/hooks/useAuth'
@@ -28,9 +29,12 @@ export function HomePage() {
   >('search')
   const [profileUsername, setProfileUsername] = useState('')
   const [selectedFilm, setSelectedFilm] = useState<FilmSearchItem | null>(null)
+  const [detailsFilm, setDetailsFilm] = useState<FilmSearchItem | null>(null)
   const [error, setError] = useState('')
   const createEntry = useCreateEntry()
-  const addToWatchlist = useAddToWatchlist()
+  const openFilm = useCallback((film: FilmSearchItem) => {
+    setDetailsFilm(film)
+  }, [])
 
   async function handleLogout() {
     setError('')
@@ -43,16 +47,6 @@ export function HomePage() {
           logoutError,
           'Не удалось завершить сессию на сервере. Попробуйте ещё раз.',
         ),
-      )
-    }
-  }
-
-  async function handleAddToWatchlist(film: FilmSearchItem) {
-    try {
-      await addToWatchlist.mutateAsync(film)
-    } catch (addError) {
-      throw new Error(
-        getApiErrorMessage(addError, 'Не удалось добавить фильм в список ожидания.'),
       )
     }
   }
@@ -73,7 +67,8 @@ export function HomePage() {
   }
 
   return (
-    <main className="home-shell">
+    <FilmDialogContext.Provider value={openFilm}>
+      <main className="home-shell">
       <header className="home-header">
         <div className="brand" aria-label="CineTrack">
           <span className="brand-mark" aria-hidden="true">C</span>
@@ -86,9 +81,11 @@ export function HomePage() {
       <section className="home-content">
         <p className="app-kicker">ВАШЕ КИНОПРОСТРАНСТВО</p>
         <h1 className="home-title">
-          {username ? `Добро пожаловать, ${username}.` : 'Истории,'}
-          <br />которые <span>остаются.</span>
+          Истории, которые <span>остаются.</span>
         </h1>
+        {username && (
+          <p className="home-greeting">С возвращением, @{username}</p>
+        )}
         <nav className="home-tabs" aria-label="Разделы CineTrack">
           <button
             aria-current={activeSection === 'search' ? 'page' : undefined}
@@ -96,7 +93,7 @@ export function HomePage() {
             onClick={() => setActiveSection('search')}
             type="button"
           >
-            Найти фильм
+            Каталог фильмов
           </button>
           <button
             aria-current={activeSection === 'diary' ? 'page' : undefined}
@@ -125,7 +122,10 @@ export function HomePage() {
           <button
             aria-current={activeSection === 'profile' ? 'page' : undefined}
             className={activeSection === 'profile' ? 'home-tab active' : 'home-tab'}
-            onClick={() => setActiveSection('profile')}
+            onClick={() => {
+              setProfileUsername('')
+              setActiveSection('profile')
+            }}
             type="button"
           >
             Профиль
@@ -145,10 +145,7 @@ export function HomePage() {
             <p className="app-description home-intro">
               Ищите фильмы в каталоге, чтобы начать собирать свою личную киноисторию.
             </p>
-            <FilmSearch
-              onAddToDiary={setSelectedFilm}
-              onAddToWatchlist={handleAddToWatchlist}
-            />
+            <FilmSearch />
           </>
         ) : activeSection === 'diary' ? (
           <Diary />
@@ -166,6 +163,7 @@ export function HomePage() {
             <Profile
               currentUsername={username ?? ''}
               initialUsername={profileUsername}
+              key={profileUsername || username || 'self'}
             />
           </Suspense>
         ) : activeSection === 'feed' ? (
@@ -179,6 +177,16 @@ export function HomePage() {
           <UserFilmCollection type="library" />
         )}
       </section>
+      {detailsFilm && (
+        <FilmDetailsDialog
+          film={detailsFilm}
+          onAddToDiary={(film) => {
+            setDetailsFilm(null)
+            setSelectedFilm(film)
+          }}
+          onClose={() => setDetailsFilm(null)}
+        />
+      )}
       {selectedFilm && (
         <EntryDialog
           film={selectedFilm}
@@ -187,6 +195,7 @@ export function HomePage() {
           onSave={handleCreateEntry}
         />
       )}
-    </main>
+      </main>
+    </FilmDialogContext.Provider>
   )
 }

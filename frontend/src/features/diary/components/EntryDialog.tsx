@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { todayAsLocalDate } from '../../../shared/lib/date'
 import type { FilmSearchItem } from '../../films/api'
 import type { DiaryEntry, EntryPayload, EntryUpdatePayload } from '../api'
 
@@ -8,14 +9,6 @@ type EntryDialogProps = {
   isSaving: boolean
   onClose: () => void
   onSave: (payload: EntryPayload | EntryUpdatePayload) => Promise<void>
-}
-
-function todayAsLocalDate() {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
 }
 
 export function EntryDialog({

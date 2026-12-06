@@ -17,6 +17,13 @@ from app.repositories.entry_repo import (
     list_existing_entry_keys,
 )
 from app.schemas.entry import EntryCreate, EntryUpdate
+from app.services.watch_sync_service import (
+    DuplicateWatchEntryError,
+    record_watch,
+    restore_status_after_last_watch,
+    sync_watched_films,
+)
+from app.utils.film_mapper import film_from_schema
 
 
 class EntryNotFoundError(Exception):
@@ -191,6 +198,7 @@ async def import_entries_csv(
 
     imported = 0
     skipped = 0
+    imported_film_ids: set[str] = set()
     for row in rows:
         film = films_by_id[row.kinopoisk_id]
         entry_key = (film.id, row.watched_at)
@@ -209,8 +217,10 @@ async def import_entries_csv(
         )
         existing_keys.add(entry_key)
         imported += 1
+        imported_film_ids.add(film.id)
 
     try:
+        await sync_watched_films(db, user_id, imported_film_ids)
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
@@ -222,32 +232,24 @@ async def create_entry(db: AsyncSession, user_id: str, data: EntryCreate) -> Ent
     film_data = data.film
     film = await get_film_by_kinopoisk_id(db, film_data.kinopoisk_id)
     if film is None:
-        film = Film(
-            kinopoisk_id=film_data.kinopoisk_id,
-            title=film_data.title,
-            original_title=film_data.original_title,
-            year=film_data.year,
-            poster_path=film_data.poster_url,
-            genres=film_data.genres,
-            runtime=film_data.runtime,
-            description=film_data.description,
-            rating_kp=film_data.rating_kp,
-            rating_imdb=film_data.rating_imdb,
-        )
+        film = film_from_schema(film_data)
         db.add(film)
         await db.flush()
 
-    entry = Entry(
-        user_id=user_id,
-        film_id=film.id,
-        rating=data.rating,
-        review=data.review,
-        watched_at=data.watched_at,
-        is_rewatch=data.is_rewatch,
-    )
-    db.add(entry)
     try:
+        entry = await record_watch(
+            db,
+            user_id,
+            film.id,
+            data.watched_at,
+            rating=data.rating,
+            review=data.review,
+            is_rewatch=data.is_rewatch,
+        )
         await db.commit()
+    except DuplicateWatchEntryError as exc:
+        await db.rollback()
+        raise DuplicateEntryError from exc
     except IntegrityError as exc:
         await db.rollback()
         raise DuplicateEntryError from exc
@@ -344,5 +346,8 @@ async def delete_entry(db: AsyncSession, user_id: str, entry_id: str) -> None:
     entry = await get_entry(db, user_id, entry_id)
     if entry is None:
         raise EntryNotFoundError
+    await restore_status_after_last_watch(
+        db, user_id, entry.film_id, entry.id
+    )
     await db.delete(entry)
     await db.commit()
