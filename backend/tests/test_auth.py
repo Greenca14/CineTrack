@@ -10,7 +10,6 @@ from app.db.session import get_db
 from app.main import app
 
 
-
 class FakeRedis:
     def __init__(self):
         self.values = {}
