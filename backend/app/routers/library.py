@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import CurrentUser
-from app.db.models.user_film import FilmStatus, UserFilm
+from app.db.models.user_film import FilmStatus, LibrarySort, UserFilm
 from app.db.session import get_db
 from app.schemas.user_film import (
     UserFilmCreate,
@@ -21,6 +21,7 @@ from app.services.user_film_service import (
     get_user_library,
     update_user_film,
 )
+from app.services.watch_sync_service import DuplicateWatchEntryError
 from app.utils.film_mapper import to_film_search_item
 
 router = APIRouter(tags=["library"])
@@ -57,6 +58,7 @@ async def _list_library(
     is_favorite: bool | None,
     limit: int,
     offset: int,
+    sort_by: LibrarySort = LibrarySort.RECENT,
 ) -> UserFilmListResponse:
     user_films, total = await get_user_library(
         db,
@@ -65,6 +67,7 @@ async def _list_library(
         is_favorite,
         limit,
         offset,
+        sort_by,
     )
     return UserFilmListResponse(
         results=[_to_user_film_read(item) for item in user_films],
@@ -101,9 +104,10 @@ async def read_library(
     is_favorite: bool | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
+    sort_by: LibrarySort = LibrarySort.RECENT,
 ) -> UserFilmListResponse:
     return await _list_library(
-        current_user, db, status_filter, is_favorite, limit, offset
+        current_user, db, status_filter, is_favorite, limit, offset, sort_by
     )
 
 
@@ -129,6 +133,11 @@ async def patch_library_item(
         user_film = await update_user_film(
             db, str(current_user.id), user_film_id, data
         )
+    except DuplicateWatchEntryError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A diary entry for this film and date already exists",
+        ) from exc
     except UserFilmNotFoundError as exc:
         _raise_library_error(exc)
     return _to_user_film_read(user_film)

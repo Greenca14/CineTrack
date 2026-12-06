@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getApiErrorMessage } from '../../../shared/lib/apiError'
+import { todayAsLocalDate } from '../../../shared/lib/date'
 import type { FilmStatus } from '../../library/api'
 import {
   useAddToLibrary,
@@ -76,6 +77,7 @@ export function FilmDetailsDialog({
   onAddToDiary,
 }: FilmDetailsDialogProps) {
   const [status, setStatus] = useState<FilmStatus>('planned')
+  const [watchedAt, setWatchedAt] = useState(todayAsLocalDate())
   const [feedback, setFeedback] = useState('')
   const [feedbackIsError, setFeedbackIsError] = useState(false)
   const [imageFailed, setImageFailed] = useState(false)
@@ -114,12 +116,27 @@ export function FilmDetailsDialog({
 
   async function handleAddToLibrary() {
     setFeedback('')
+    if (status === 'watched' && !watchedAt) {
+      reportError(
+        new Error('Укажите дату просмотра.'),
+        'Не удалось добавить фильм в библиотеку',
+      )
+      return
+    }
     try {
-      await addToLibrary.mutateAsync({ film, status })
+      await addToLibrary.mutateAsync({
+        film,
+        status,
+        watchedAt: status === 'watched' ? watchedAt : undefined,
+      })
       const label =
         STATUS_OPTIONS.find((option) => option.value === status)?.label ??
         'Библиотека'
-      reportOk(`Фильм добавлен в библиотеку: ${label.toLowerCase()}`)
+      reportOk(
+        status === 'watched'
+          ? 'Просмотр добавлен в дневник и библиотеку.'
+          : `Фильм добавлен в библиотеку: ${label.toLowerCase()}`,
+      )
     } catch (error) {
       reportError(error, 'Не удалось добавить фильм в библиотеку')
     }
@@ -348,6 +365,18 @@ export function FilmDetailsDialog({
               >
                 {addToLibrary.isPending ? 'Сохраняем…' : 'Добавить в библиотеку'}
               </button>
+              {status === 'watched' && (
+                <label className="film-dialog-status film-dialog-date">
+                  <span>Дата просмотра</span>
+                  <input
+                    max={todayAsLocalDate()}
+                    onChange={(event) => setWatchedAt(event.target.value)}
+                    required
+                    type="date"
+                    value={watchedAt}
+                  />
+                </label>
+              )}
             </div>
 
             {feedback && (

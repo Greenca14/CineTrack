@@ -81,8 +81,7 @@ export function HomePage() {
       <section className="home-content">
         <p className="app-kicker">ВАШЕ КИНОПРОСТРАНСТВО</p>
         <h1 className="home-title">
-          Истории,
-          <br />которые <span>остаются.</span>
+          Истории, которые <span>остаются.</span>
         </h1>
         {username && (
           <p className="home-greeting">С возвращением, @{username}</p>

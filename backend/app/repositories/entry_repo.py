@@ -83,12 +83,17 @@ async def list_existing_entry_keys(
 ) -> set[tuple[str, date]]:
     if not film_ids:
         return set()
-    rows = await db.execute(
-        select(Entry.film_id, Entry.watched_at).where(
-            Entry.user_id == user_id,
-            Entry.film_id.in_(film_ids),
-            Entry.watched_at >= first_date,
-            Entry.watched_at <= last_date,
+    film_id_list = list(film_ids)
+    existing_keys: set[tuple[str, date]] = set()
+    for offset in range(0, len(film_id_list), 500):
+        batch = film_id_list[offset : offset + 500]
+        rows = await db.execute(
+            select(Entry.film_id, Entry.watched_at).where(
+                Entry.user_id == user_id,
+                Entry.film_id.in_(batch),
+                Entry.watched_at >= first_date,
+                Entry.watched_at <= last_date,
+            )
         )
-    )
-    return {(film_id, watched_at) for film_id, watched_at in rows.all()}
+        existing_keys.update(rows.all())
+    return existing_keys

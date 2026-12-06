@@ -49,14 +49,19 @@ export function useAddToLibrary() {
       film,
       status,
       isFavorite,
+      watchedAt,
     }: {
       film: FilmSearchItem
       status: FilmStatus
       isFavorite?: boolean
-    }) => addToLibrary(film, status, isFavorite),
-    onSuccess: () => {
+      watchedAt?: string
+    }) => addToLibrary(film, status, isFavorite, watchedAt),
+    onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: ['library'] })
       void queryClient.invalidateQueries({ queryKey: ['watchlist'] })
+      if (variables.status === 'watched') {
+        void queryClient.invalidateQueries({ queryKey: ['entries'] })
+      }
     },
   })
 }
@@ -69,11 +74,18 @@ export function useUpdateLibraryItem() {
       payload,
     }: {
       userFilmId: string
-      payload: { status?: FilmStatus; is_favorite?: boolean }
+      payload: {
+        status?: FilmStatus
+        is_favorite?: boolean
+        watched_at?: string
+      }
     }) => updateLibraryItem(userFilmId, payload),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: ['library'] })
       void queryClient.invalidateQueries({ queryKey: ['watchlist'] })
+      if (variables.payload.status === 'watched') {
+        void queryClient.invalidateQueries({ queryKey: ['entries'] })
+      }
     },
   })
 }

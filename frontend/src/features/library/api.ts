@@ -9,6 +9,8 @@ export type FilmStatus =
   | 'on_hold'
   | 'dropped'
 
+export type LibrarySort = 'recent' | 'title' | 'status'
+
 export type UserFilm = {
   id: string
   film: FilmSearchItem
@@ -28,6 +30,8 @@ export type UserFilmListResponse = {
 export type LibraryFilters = {
   limit: number
   offset: number
+  status?: FilmStatus
+  sort_by?: LibrarySort
 }
 
 export async function getLibrary(filters: LibraryFilters) {
@@ -53,18 +57,24 @@ export async function addToLibrary(
   film: FilmSearchItem,
   status: FilmStatus = 'planned',
   isFavorite = false,
+  watchedAt?: string,
 ) {
   const { data } = await http.post<UserFilm>('/library', {
     film,
     status,
     is_favorite: isFavorite,
+    ...(status === 'watched' ? { watched_at: watchedAt } : {}),
   })
   return data
 }
 
 export async function updateLibraryItem(
   userFilmId: string,
-  payload: { status?: FilmStatus; is_favorite?: boolean },
+  payload: {
+    status?: FilmStatus
+    is_favorite?: boolean
+    watched_at?: string
+  },
 ) {
   const { data } = await http.patch<UserFilm>(
     `/library/${userFilmId}`,

@@ -79,6 +79,11 @@ def test_entries_crud_and_date_filter(authenticated_client):
     entry = created.json()
     assert entry["film"]["kinopoisk_id"] == 603
     assert entry["rating"] == 9
+    watched_library = authenticated_client.get(
+        "/library", params={"status": "watched"}
+    )
+    assert watched_library.status_code == 200
+    assert watched_library.json()["total"] == 1
 
     duplicate = authenticated_client.post("/entries", json=payload)
     assert duplicate.status_code == 409
@@ -99,6 +104,11 @@ def test_entries_crud_and_date_filter(authenticated_client):
     deleted = authenticated_client.delete(f"/entries/{entry['id']}")
     assert deleted.status_code == 204
     assert authenticated_client.get("/entries").json()["total"] == 0
+    restored_library = authenticated_client.get(
+        "/library", params={"status": "not_watched"}
+    )
+    assert restored_library.status_code == 200
+    assert restored_library.json()["total"] == 1
 
 
 def test_csv_export_is_filtered_and_safe_for_spreadsheets(authenticated_client):
@@ -137,6 +147,11 @@ def test_csv_import_round_trip_is_idempotent(authenticated_client):
     imported = authenticated_client.post("/entries/import", files=files)
     assert imported.status_code == 200
     assert imported.json() == {"imported": 1, "skipped": 0, "rows": 1}
+    watched_library = authenticated_client.get(
+        "/library", params={"status": "watched"}
+    )
+    assert watched_library.status_code == 200
+    assert watched_library.json()["total"] == 1
 
     repeated = authenticated_client.post(
         "/entries/import",
@@ -144,11 +159,56 @@ def test_csv_import_round_trip_is_idempotent(authenticated_client):
     )
     assert repeated.status_code == 200
     assert repeated.json() == {"imported": 0, "skipped": 1, "rows": 1}
+    planned = authenticated_client.patch(
+        f"/library/{watched_library.json()['results'][0]['id']}",
+        json={"status": "planned"},
+    )
+    assert planned.status_code == 200
+    repeated = authenticated_client.post(
+        "/entries/import",
+        files={"file": ("diary.csv", content, "text/csv")},
+    )
+    assert repeated.status_code == 200
+    assert repeated.json() == {"imported": 0, "skipped": 1, "rows": 1}
+    assert (
+        authenticated_client.get("/library").json()["results"][0]["status"]
+        == "planned"
+    )
 
     entries = authenticated_client.get("/entries").json()["results"]
     assert len(entries) == 1
     assert entries[0]["review"] == "A quote, review"
     assert entries[0]["film"]["genres"] == ["Action", "Sci-Fi"]
+
+
+def test_deleting_one_of_multiple_watches_keeps_watched_status(authenticated_client):
+    dates = ["2026-10-20", "2026-11-20"]
+    entries = []
+    for watched_at in dates:
+        response = authenticated_client.post(
+            "/entries",
+            json={
+                "film": film_payload(),
+                "watched_at": watched_at,
+                "is_rewatch": watched_at != dates[0],
+            },
+        )
+        assert response.status_code == 201
+        entries.append(response.json())
+
+    deleted = authenticated_client.delete(f"/entries/{entries[0]['id']}")
+    assert deleted.status_code == 204
+    watched_library = authenticated_client.get(
+        "/library", params={"status": "watched"}
+    )
+    assert watched_library.json()["total"] == 1
+
+    deleted = authenticated_client.delete(f"/entries/{entries[1]['id']}")
+    assert deleted.status_code == 204
+    restored_library = authenticated_client.get(
+        "/library", params={"status": "not_watched"}
+    )
+    assert restored_library.json()["total"] == 1
 
 
 def test_csv_import_rejects_invalid_file_without_partial_changes(authenticated_client):
