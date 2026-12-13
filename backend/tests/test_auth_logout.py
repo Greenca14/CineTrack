@@ -63,7 +63,7 @@ def auth_client(tmp_path):
 
 
 def set_refresh_cookie(client, token):
-    client.cookies.set("refresh_token", token, path="/auth")
+    client.cookies.set("refresh_token", token, path="/api/auth")
 
 
 def test_refresh_rotates_and_revokes_old_token(auth_client):

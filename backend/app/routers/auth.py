@@ -40,7 +40,9 @@ def _refresh_cookie_options() -> dict:
         "httponly": True,
         "secure": secure,
         "samesite": "lax",
-        "path": "/auth",
+        # Must match the public API prefix. Behind Nginx the auth routes are
+        # served from /api/auth/*, so a cookie with Path=/auth is never sent.
+        "path": "/api/auth",
         "max_age": settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
     }
 
@@ -57,7 +59,7 @@ def _set_refresh_cookie(response: Response, user_id: str) -> None:
 def _clear_refresh_cookie(response: Response) -> None:
     response.delete_cookie(
         key=REFRESH_COOKIE_NAME,
-        path="/auth",
+        path="/api/auth",
         secure=bool(_refresh_cookie_options()["secure"]),
         httponly=True,
         samesite="lax",
